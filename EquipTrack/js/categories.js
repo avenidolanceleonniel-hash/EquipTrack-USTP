@@ -1,0 +1,1 @@
+document.addEventListener("DOMContentLoaded",()=>{console.info("EquipTrack categories page loaded. Connect this module to the backend when ready.");});
