@@ -1,1 +1,0 @@
-document.addEventListener("DOMContentLoaded",()=>{console.info("EquipTrack notifications page loaded. Connect this module to the backend when ready.");});

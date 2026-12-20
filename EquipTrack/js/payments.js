@@ -1,1 +1,0 @@
-document.addEventListener("DOMContentLoaded",()=>{console.info("EquipTrack payments page loaded. Connect this module to the backend when ready.");});
