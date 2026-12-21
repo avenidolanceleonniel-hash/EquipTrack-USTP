@@ -1,16 +1,32 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>EquipTrack | Time Logs</title>
-  <link rel="stylesheet" href="../css/style.css"><link rel="stylesheet" href="../css/dashboard.css"><link rel="stylesheet" href="../css/borrowing.css"><link rel="stylesheet" href="../css/responsive.css">
+
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <link rel="stylesheet" href="../css/borrowing.css">
+  <link rel="stylesheet" href="../css/responsive.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
-<body>
+
+<body data-allowed-roles="Admin,Staff">
 <div class="app-layout">
+
   <aside class="sidebar">
-    <a class="brand" href="../admin/dashboard.html"><span class="brand-mark small">E</span><span><b>Equip<span>Track</span></b><small>USTP Equipment Services</small></span></a>
+    <a class="brand" href="../admin/dashboard.html">
+      <span class="brand-mark small">E</span>
+      <span>
+        <b>Equip<span>Track</span></b>
+        <small>USTP Equipment Services</small>
+      </span>
+    </a>
+
     <p class="nav-label">WORKSPACE</p>
+
     <nav class="side-nav">
       <a href="../admin/dashboard.html"><i class="fa-solid fa-chart-line"></i><span>Dashboard</span></a>
       <a href="students.html"><i class="fa-solid fa-users"></i><span>Students</span></a>
@@ -27,19 +43,100 @@
       <a href="reports.html"><i class="fa-solid fa-chart-pie"></i><span>Reports</span></a>
       <a href="settings.html"><i class="fa-solid fa-gear"></i><span>Settings</span></a>
     </nav>
-    <a class="logout-link" href="../login.html" data-logout><i class="fa-solid fa-right-from-bracket"></i><span>Log out</span></a>
+
+    <a class="logout-link" href="../login.html" data-logout>
+      <i class="fa-solid fa-right-from-bracket"></i>
+      <span>Log out</span>
+    </a>
   </aside>
+
   <main class="main-area">
-    <header class="topbar"><button class="icon-btn mobile-menu" id="menuToggle" aria-label="Toggle menu"><i class="fa-solid fa-bars"></i></button><div><h1>Time Logs</h1><p class="muted">Review request, release, and return timestamps.</p></div><div class="topbar-user"><span class="avatar">A</span><span>Administrator</span></div></header>
+
+    <header class="topbar">
+      <button class="icon-btn mobile-menu" id="menuToggle" aria-label="Toggle menu">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+
+      <div>
+        <h1>Time Logs</h1>
+        <p class="muted">Review request, release, and return timestamps.</p>
+      </div>
+
+      <div class="topbar-user">
+        <span class="avatar">A</span>
+        <span>Administrator</span>
+      </div>
+    </header>
+
     <section class="page-content">
-      <div class="page-heading"><div><p class="eyebrow">EQUIPTRACK MANAGEMENT</p><h2>Time Logs</h2><p class="muted">Review request, release, and return timestamps.</p></div><button class="btn btn-primary" id="primaryAction"><i class="fa-solid fa-plus"></i> Export Logs</button></div>
+
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">EQUIPTRACK MANAGEMENT</p>
+          <h2>Time Logs</h2>
+          <p class="muted">Monitor equipment borrowing and return activities.</p>
+        </div>
+
+        <button class="btn btn-primary" id="exportLogs">
+          <i class="fa-solid fa-file-export"></i>
+          Export Logs
+        </button>
+      </div>
+
       <section class="panel">
-        <div class="toolbar"><div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input id="tableSearch" type="search" placeholder="Search records..."></div><span class="muted record-count" id="recordCount">Sample records</span></div>
-        <div class="table-scroll"><table id="dataTable"><thead><tr><th>Log ID</th><th>Request ID</th><th>Requested At</th><th>Released At</th><th>Returned At</th><th>Staff Remarks</th><th>Actions</th></tr></thead><tbody><tr><td>—</td><td>Sample record</td><td>Demo data</td><td>—</td><td>—</td><td>—</td></tr></tbody></table></div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input id="tableSearch" type="search" placeholder="Search logs...">
+          </div>
+
+          <div style="display:flex;align-items:center;gap:10px">
+            <span class="muted record-count" id="recordCount">Loading...</span>
+            <button class="btn btn-secondary" id="refreshRecords" type="button">
+              <i class="fa-solid fa-rotate"></i>
+              Refresh
+            </button>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table id="dataTable">
+            <thead>
+              <tr>
+                <th>Log ID</th>
+                <th>Request ID</th>
+                <th>Student</th>
+                <th>Requested At</th>
+                <th>Released At</th>
+                <th>Released By</th>
+                <th>Returned At</th>
+                <th>Received By</th>
+                <th>Staff Remarks</th>
+              </tr>
+            </thead>
+
+            <tbody id="timeLogsTableBody">
+              <tr>
+                <td colspan="9">Loading time logs...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
       </section>
-      <p class="demo-note">These are sample interface records, not live student or transaction data. Backend integration will connect this page to MySQL.</p>
+
+      <p class="demo-note">
+        Time logs are generated from borrowing, release, and return transactions.
+        This page is for monitoring and record keeping.
+      </p>
+
     </section>
   </main>
 </div>
-<script src="../js/app.js"></script><script src="../js/time-logs.js"></script>
-</body></html>
+<script src="../js/config.js"></script>
+<script src="../js/auth.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/time-logs.js"></script>
+</body>
+</html>

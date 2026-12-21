@@ -1,1 +1,181 @@
-.staff-role{color:var(--green);font-weight:600}.account-active{color:#4ade80}.account-disabled{color:#f87171}
+.staff-role {
+    color: var(--green);
+    font-weight: 600;
+}
+
+.account-active {
+    color: #4ade80;
+    font-weight: 600;
+}
+
+.account-disabled {
+    color: #f87171;
+    font-weight: 600;
+}
+
+.staff-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.staff-actions button {
+    border: 0;
+    border-radius: 6px;
+    padding: 8px 11px;
+    cursor: pointer;
+    color: white;
+}
+
+.staff-edit {
+    background: #2563eb;
+}
+
+.staff-delete {
+    background: #dc2626;
+}
+
+.staff-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 9999;
+    overflow-y: auto;
+}
+
+.staff-modal {
+    width: 100%;
+    max-width: 620px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--card, #17231f);
+    color: var(--text, #ffffff);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px;
+    padding: 25px;
+}
+
+.staff-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.staff-modal-header h2 {
+    margin: 0;
+}
+
+.staff-modal-close {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 23px;
+    cursor: pointer;
+}
+
+.staff-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.staff-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.staff-form-group.full-width {
+    grid-column: 1 / -1;
+}
+
+.staff-form-group label {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.staff-form-group input,
+.staff-form-group select {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 7px;
+    background: var(--input-bg, #101a16);
+    color: white;
+    outline: none;
+}
+
+.staff-form-group input:focus,
+.staff-form-group select:focus {
+    border-color: var(--green, #22c55e);
+}
+
+.staff-form-note {
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+.staff-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.staff-modal-actions button {
+    padding: 10px 17px;
+    border: 0;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+.staff-cancel {
+    background: #475569;
+    color: white;
+}
+
+.staff-save {
+    background: var(--green, #16a34a);
+    color: white;
+}
+
+.staff-save:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.staff-status {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 12px;
+}
+
+.staff-status.active {
+    background: rgba(34,197,94,0.12);
+    color: #4ade80;
+}
+
+.staff-status.disabled {
+    background: rgba(239,68,68,0.12);
+    color: #f87171;
+}
+
+@media (max-width: 600px) {
+    .staff-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .staff-form-group.full-width {
+        grid-column: auto;
+    }
+
+    .staff-modal {
+        padding: 18px;
+    }
+}

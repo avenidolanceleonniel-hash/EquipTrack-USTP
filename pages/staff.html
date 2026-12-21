@@ -1,45 +1,127 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>EquipTrack | Staff Accounts</title>
-  <link rel="stylesheet" href="../css/style.css"><link rel="stylesheet" href="../css/dashboard.css"><link rel="stylesheet" href="../css/staff.css"><link rel="stylesheet" href="../css/responsive.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EquipTrack | Staff Accounts</title>
+
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/dashboard.css">
+    <link rel="stylesheet" href="../css/staff.css">
+    <link rel="stylesheet" href="../css/responsive.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
-<body>
+
+<body data-required-role="Admin">
+
 <div class="app-layout">
-  <aside class="sidebar">
-    <a class="brand" href="../admin/dashboard.html"><span class="brand-mark small">E</span><span><b>Equip<span>Track</span></b><small>USTP Equipment Services</small></span></a>
-    <p class="nav-label">WORKSPACE</p>
-    <nav class="side-nav">
-      <a href="../admin/dashboard.html"><i class="fa-solid fa-chart-line"></i><span>Dashboard</span></a>
-      <a href="students.html"><i class="fa-solid fa-users"></i><span>Students</span></a>
-      <a href="staff.html"><i class="fa-solid fa-user-tie"></i><span>Staff Accounts</span></a>
-      <a href="categories.html"><i class="fa-solid fa-layer-group"></i><span>Categories</span></a>
-      <a href="equipment.html"><i class="fa-solid fa-computer"></i><span>Equipment Inventory</span></a>
-      <a href="borrowing-requests.html"><i class="fa-solid fa-inbox"></i><span>Borrowing Requests</span></a>
-      <a href="approved-requests.html"><i class="fa-solid fa-circle-check"></i><span>Approved Requests</span></a>
-      <a href="release-return.html"><i class="fa-solid fa-right-left"></i><span>Release & Return</span></a>
-      <a href="time-logs.html"><i class="fa-solid fa-clock"></i><span>Time Logs</span></a>
-      <a href="payments.html"><i class="fa-solid fa-wallet"></i><span>Payments</span></a>
-      <a href="maintenance.html"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a>
-      <a href="notifications.html"><i class="fa-solid fa-bell"></i><span>Notifications</span></a>
-      <a href="reports.html"><i class="fa-solid fa-chart-pie"></i><span>Reports</span></a>
-      <a href="settings.html"><i class="fa-solid fa-gear"></i><span>Settings</span></a>
-    </nav>
-    <a class="logout-link" href="../login.html" data-logout><i class="fa-solid fa-right-from-bracket"></i><span>Log out</span></a>
-  </aside>
-  <main class="main-area">
-    <header class="topbar"><button class="icon-btn mobile-menu" id="menuToggle" aria-label="Toggle menu"><i class="fa-solid fa-bars"></i></button><div><h1>Staff Accounts</h1><p class="muted">Manage staff members and account access.</p></div><div class="topbar-user"><span class="avatar">A</span><span>Administrator</span></div></header>
-    <section class="page-content">
-      <div class="page-heading"><div><p class="eyebrow">EQUIPTRACK MANAGEMENT</p><h2>Staff Accounts</h2><p class="muted">Manage staff members and account access.</p></div><button class="btn btn-primary" id="primaryAction"><i class="fa-solid fa-plus"></i> Add Staff</button></div>
-      <section class="panel">
-        <div class="toolbar"><div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input id="tableSearch" type="search" placeholder="Search records..."></div><span class="muted record-count" id="recordCount">Sample records</span></div>
-        <div class="table-scroll"><table id="dataTable"><thead><tr><th>Staff ID</th><th>Full Name</th><th>Department</th><th>Username</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr><td>—</td><td>Sample record</td><td>Demo data</td><td>—</td><td>—</td></tr></tbody></table></div>
-      </section>
-      <p class="demo-note">These are sample interface records, not live student or transaction data. Backend integration will connect this page to MySQL.</p>
-    </section>
-  </main>
+
+    <aside class="sidebar" id="sidebar">
+        <a class="brand" href="../admin/dashboard.html">
+            <span class="brand-mark small">E</span>
+            <span>
+                <b>Equip<span>Track</span></b>
+                <small>USTP Equipment Services</small>
+            </span>
+        </a>
+
+        <p class="nav-label">WORKSPACE</p>
+
+        <nav class="side-nav">
+            <a href="../admin/dashboard.html"><i class="fa-solid fa-chart-line"></i><span>Dashboard</span></a>
+            <a href="students.html"><i class="fa-solid fa-users"></i><span>Students</span></a>
+            <a href="staff.html"><i class="fa-solid fa-user-tie"></i><span>Staff Accounts</span></a>
+            <a href="categories.html"><i class="fa-solid fa-layer-group"></i><span>Categories</span></a>
+            <a href="equipment.html"><i class="fa-solid fa-computer"></i><span>Equipment Inventory</span></a>
+            <a href="borrowing-requests.html"><i class="fa-solid fa-inbox"></i><span>Borrowing Requests</span></a>
+            <a href="approved-requests.html"><i class="fa-solid fa-circle-check"></i><span>Approved Requests</span></a>
+            <a href="release-return.html"><i class="fa-solid fa-right-left"></i><span>Release & Return</span></a>
+            <a href="time-logs.html"><i class="fa-solid fa-clock"></i><span>Time Logs</span></a>
+            <a href="payments.html"><i class="fa-solid fa-wallet"></i><span>Payments</span></a>
+            <a href="maintenance.html"><i class="fa-solid fa-screwdriver-wrench"></i><span>Maintenance</span></a>
+            <a href="notifications.html"><i class="fa-solid fa-bell"></i><span>Notifications</span></a>
+            <a href="reports.html"><i class="fa-solid fa-chart-pie"></i><span>Reports</span></a>
+            <a href="settings.html"><i class="fa-solid fa-gear"></i><span>Settings</span></a>
+        </nav>
+
+        <a class="logout-link" href="../login.html" data-logout>
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span>Log out</span>
+        </a>
+    </aside>
+
+    <main class="main-area">
+
+        <header class="topbar">
+            <button class="icon-btn mobile-menu" id="menuToggle" aria-label="Toggle menu">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+
+            <div>
+                <h1>Staff Accounts</h1>
+                <p class="muted">Manage staff members and account access.</p>
+            </div>
+
+            <div class="topbar-user">
+                <span class="avatar">A</span>
+                <span>Administrator</span>
+            </div>
+        </header>
+
+        <section class="page-content">
+
+            <div class="page-heading">
+                <div>
+                    <p class="eyebrow">EQUIPTRACK MANAGEMENT</p>
+                    <h2>Staff Accounts</h2>
+                    <p class="muted">Manage staff members and account access.</p>
+                </div>
+
+                <button class="btn btn-primary" id="primaryAction">
+                    <i class="fa-solid fa-plus"></i> Add Staff
+                </button>
+            </div>
+
+            <section class="panel">
+
+                <div class="toolbar">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input id="tableSearch" type="search" placeholder="Search staff records...">
+                    </div>
+
+                    <span class="muted record-count" id="recordCount">Loading records...</span>
+                </div>
+
+                <div class="table-scroll">
+                    <table id="dataTable">
+                        <thead>
+                            <tr>
+                                <th>Staff ID</th>
+                                <th>Full Name</th>
+                                <th>Department</th>
+                                <th>Username</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <tr>
+                                <td colspan="6">Loading staff records...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+            </section>
+
+        </section>
+    </main>
 </div>
-<script src="../js/app.js"></script><script src="../js/staff.js"></script>
-</body></html>
+<script src="../js/config.js"></script>
+<script src="../js/auth.js"></script>
+<script src="../js/staff.js"></script>
+
+</body>
+</html>

@@ -1,1 +1,100 @@
-.student-page .panel,.management-panel{margin-top:12px}.student-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+
+.student-page .panel,
+.management-panel {
+    margin-top: 12px;
+}
+
+.student-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.student-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-y: auto;
+}
+
+.student-modal-card {
+    width: min(650px, 100%);
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 25px;
+    border-radius: 14px;
+    background: #17251f;
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #fff;
+}
+
+.student-modal-heading,
+.student-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.student-modal-heading h2 {
+    margin: 0;
+}
+
+.modal-close {
+    border: none;
+    background: transparent;
+    color: white;
+    font-size: 28px;
+    cursor: pointer;
+}
+
+.student-form-grid label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 14px;
+}
+
+.student-form-grid input {
+    width: 100%;
+    min-width: 0;
+    padding: 11px;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 7px;
+    background: #101a16;
+    color: white;
+}
+
+.student-full-width {
+    grid-column: 1 / -1;
+}
+
+.student-modal-actions {
+    justify-content: flex-end;
+    margin: 22px 0 0;
+}
+
+.status-active {
+    color: #22c55e;
+    font-weight: 600;
+}
+
+@media (max-width: 600px) {
+    .student-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .student-modal-card {
+        padding: 18px;
+    }
+
+    .student-full-width {
+        grid-column: auto;
+    }
+}

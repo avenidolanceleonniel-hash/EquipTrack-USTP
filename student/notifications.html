@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EquipTrack | My Notifications</title>
+
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/dashboard.css">
+    <link rel="stylesheet" href="../css/responsive.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+    <style>
+        .notification-summary {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+            margin-bottom: 22px;
+        }
+
+        .notification-summary .stat-card {
+            min-width: 0;
+        }
+
+        .notification-list {
+            display: grid;
+            gap: 14px;
+        }
+
+        .student-notification {
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+            padding: 18px;
+            border: 1px solid rgba(148,163,184,.2);
+            border-radius: 12px;
+            background: var(--card-bg, #1e293b);
+        }
+
+        .student-notification.unread {
+            border-left: 4px solid var(--primary-color, #3b82f6);
+        }
+
+        .student-notification-icon {
+            width: 42px;
+            height: 42px;
+            flex-shrink: 0;
+            display: grid;
+            place-items: center;
+            border-radius: 10px;
+            background: rgba(59,130,246,.12);
+            color: #60a5fa;
+        }
+
+        .student-notification-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .student-notification-content h3 {
+            margin: 0 0 7px;
+            font-size: 16px;
+        }
+
+        .student-notification-content p {
+            margin: 0 0 10px;
+            line-height: 1.6;
+            overflow-wrap: anywhere;
+        }
+
+        .student-notification-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            font-size: 12px;
+            opacity: .75;
+        }
+
+        .notification-label {
+            display: inline-block;
+            padding: 4px 9px;
+            border-radius: 20px;
+            background: rgba(148,163,184,.15);
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .notification-actions {
+            flex-shrink: 0;
+        }
+
+        .notification-actions button {
+            cursor: pointer;
+        }
+
+        .notification-empty {
+            text-align: center;
+            padding: 42px 18px;
+        }
+
+        .notification-empty i {
+            font-size: 35px;
+            margin-bottom: 12px;
+            opacity: .55;
+        }
+
+        @media (max-width: 600px) {
+            .notification-summary {
+                grid-template-columns: 1fr;
+            }
+
+            .student-notification {
+                flex-wrap: wrap;
+            }
+
+            .notification-actions {
+                width: 100%;
+            }
+
+            .notification-actions button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body data-required-role="Student">
+
+<div class="app-layout">
+
+    <aside class="sidebar" id="sidebar">
+        <a class="brand" href="../index.html">
+            <span class="brand-mark small">E</span>
+            <span>
+                <b>Equip<span>Track</span></b>
+                <small>USTP Equipment Services</small>
+            </span>
+        </a>
+
+        <p class="nav-label">WORKSPACE</p>
+
+        <nav class="side-nav">
+            <a href="dashboard.html">
+                <i class="fa-solid fa-chart-line"></i><span>Dashboard</span>
+            </a>
+            <a href="equipment.html">
+                <i class="fa-solid fa-computer"></i><span>Equipment</span>
+            </a>
+            <a href="my-requests.html">
+                <i class="fa-solid fa-inbox"></i><span>My Requests</span>
+            </a>
+            <a href="notifications.html" class="active">
+                <i class="fa-solid fa-bell"></i><span>Notifications</span>
+            </a>
+            <a href="payments.html"><i class="fa-solid fa-wallet"></i><span>Payments</span></a>
+            <a href="profile.html">
+                <i class="fa-solid fa-user"></i><span>Profile</span>
+            </a>
+        </nav>
+
+        <a class="logout-link" href="../login.html" data-logout>
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span>Log out</span>
+        </a>
+    </aside>
+
+    <main class="main-area">
+
+        <header class="topbar">
+            <button class="icon-btn mobile-menu" id="menuToggle" aria-label="Toggle menu">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+
+            <div>
+                <h1>Notifications</h1>
+                <p class="muted">Stay updated with your equipment activities.</p>
+            </div>
+
+            <div class="topbar-user">
+                <span class="avatar">S</span>
+                <span id="currentUserName">Student</span>
+            </div>
+        </header>
+
+        <section class="page-content">
+
+            <div class="page-heading">
+                <div>
+                    <p class="eyebrow">STUDENT WORKSPACE</p>
+                    <h2>My Notifications</h2>
+                    <p class="muted">View reminders, announcements, and borrowing updates.</p>
+                </div>
+            </div>
+
+            <div class="notification-summary">
+                <article class="stat-card">
+                    <div class="stat-icon">
+                        <i class="fa-solid fa-bell"></i>
+                    </div>
+                    <div>
+                        <p>Total Notifications</p>
+                        <strong id="totalNotifications">0</strong>
+                    </div>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-icon">
+                        <i class="fa-solid fa-envelope"></i>
+                    </div>
+                    <div>
+                        <p>Unread Notifications</p>
+                        <strong id="unreadNotifications">0</strong>
+                    </div>
+                </article>
+            </div>
+
+            <section class="panel">
+                <div class="toolbar">
+                    <div class="search-box">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input
+                            type="search"
+                            id="notificationSearch"
+                            placeholder="Search my notifications..."
+                        >
+                    </div>
+
+                    <span class="muted record-count" id="notificationCount">
+                        Loading notifications...
+                    </span>
+                </div>
+
+                <div class="notification-list" id="notificationList">
+                    <div class="notification-empty">
+                        <i class="fa-solid fa-spinner fa-spin"></i>
+                        <p>Loading your notifications...</p>
+                    </div>
+                </div>
+            </section>
+
+        </section>
+    </main>
+</div>
+<script src="../js/config.js"></script>
+<script src="../js/auth.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/student-notifications.js"></script>
+
+</body>
+</html>
+
+
