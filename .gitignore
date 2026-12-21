@@ -21,3 +21,6 @@ database-export.sql
 *.log
 file-list.txt
 .DS_Store
+
+# Local database export
+/database-export-mariadb.sql
