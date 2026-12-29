@@ -18,6 +18,7 @@ const timeLogsRoutes = require('./routes/timeLogsRoutes');
 const maintenanceRoutes = require('./routes/maintenanceRoutes');
 const paymentsRoutes = require('./routes/paymentsRoutes');
 const notificationsRoutes = require('./routes/notificationsRoutes');
+const dashboardRoutes = require('./routes/dashboardRoutes');
 
 const app = express();
 
@@ -47,6 +48,7 @@ app.use('/api/time-logs', timeLogsRoutes);
 app.use('/api/maintenance', maintenanceRoutes);
 app.use('/api/payments', paymentsRoutes);
 app.use('/api/notifications', notificationsRoutes);
+app.use('/api/dashboard', dashboardRoutes);
 
 const PORT = process.env.PORT || 5000;
 
@@ -67,4 +69,3 @@ async function startServer() {
 }
 
 startServer();
-

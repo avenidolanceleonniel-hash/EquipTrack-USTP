@@ -304,7 +304,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         </span>
                     </td>
 
-                    <td><strong>?${Number(item.rental_rate || 0).toFixed(2)}</strong> / day</td>
+                    <td><strong>\u20B1${Number(item.rental_rate || 0).toFixed(2)}</strong> / day</td>
 
                     <td>
                         <span class="equipment-status ${escapeHTML(status)}">
@@ -405,7 +405,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         </div>
                     </div>
                     <div class="form-group">
-                        <label for="rentalRate">Rental Rate per Day (?) *</label>
+                        <label for="rentalRate">Rental Rate per Day (\u20B1) *</label>
                         <input
                             type="number"
                             id="rentalRate"
@@ -625,6 +625,3 @@ document.addEventListener('DOMContentLoaded', () => {
 
     console.info('EquipTrack Equipment Inventory module initialized.');
 });
-
-
-
