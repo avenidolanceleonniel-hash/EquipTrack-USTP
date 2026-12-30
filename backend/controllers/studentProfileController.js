@@ -1,4 +1,4 @@
-﻿const db = require('../config/db');
+﻿const { db } = require('../config/db');
 
 const getMyProfile = async (req, res) => {
     try {
@@ -54,3 +54,4 @@ const getMyProfile = async (req, res) => {
 module.exports = {
     getMyProfile
 };
+
