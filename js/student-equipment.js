@@ -106,7 +106,25 @@ document.addEventListener('DOMContentLoaded', () => {
                                 available > 0;
 
                             return `
-                                <article class="student-equipment-card">
+                                <article
+    class="student-equipment-card"
+    data-equipment-id="${Number(item.equipment_id)}"
+    tabindex="0"
+    role="link"
+    aria-label="View ${escapeHTML(item.equipment_name)} details"
+    style="cursor:pointer;">
+
+    ${item.image_url
+        ? `<div class="student-equipment-image">
+                <img
+                    src="${escapeHTML((String(item.image_url).startsWith('http') ? item.image_url : window.EQUIPTRACK_API_BASE.replace(/\/api\/?$/, '') + item.image_url))}"
+                    alt="${escapeHTML(item.equipment_name)}"
+                    onerror="this.parentElement.innerHTML='<i class=&quot;fa-solid fa-box-open&quot; aria-hidden=&quot;true&quot;></i>';">
+           </div>`
+        : `<div class="student-equipment-image student-equipment-image-placeholder">
+                <i class="fa-solid fa-box-open" aria-hidden="true"></i>
+           </div>`
+    }
                                     <h4>${escapeHTML(item.equipment_name)}</h4>
 
                                     <p>
@@ -118,7 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                                     <div class="student-equipment-meta">
                                         <span>
-                                            Available: <strong>${available}</strong>
+                                            <strong>${available}</strong> unit(s)
                                         </span>
 
                                         <span class="student-availability ${
@@ -328,15 +346,37 @@ document.addEventListener('DOMContentLoaded', () => {
     grid.addEventListener('click', event => {
         const button = event.target.closest('.student-request-btn');
 
-        if (!button || button.disabled) return;
+        if (button) {
+            if (button.disabled) return;
 
-        const id = Number(button.dataset.id);
+            const id = Number(button.dataset.id);
+            const item = equipment.find(
+                record => Number(record.equipment_id) === id
+            );
 
-        const item = equipment.find(
-            record => Number(record.equipment_id) === id
-        );
+            if (item) openRequestModal(item);
+            return;
+        }
 
-        if (item) openRequestModal(item);
+        const card = event.target.closest('.student-equipment-card');
+
+        if (!card) return;
+
+        const id = Number(card.dataset.equipmentId);
+        window.location.href = `../equipment-details.html?id=${id}`;
+    });
+
+    grid.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+
+        const card = event.target.closest('.student-equipment-card');
+
+        if (!card) return;
+
+        event.preventDefault();
+
+        const id = Number(card.dataset.equipmentId);
+        window.location.href = `../equipment-details.html?id=${id}`;
     });
 
     search.addEventListener('input', renderEquipment);
@@ -365,6 +405,28 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    loadEquipment();
+    async function initializeEquipmentPage() {
+        await loadEquipment();
+
+        const requestedId = Number(
+            new URLSearchParams(window.location.search).get('request')
+        );
+
+        if (!Number.isInteger(requestedId) || requestedId <= 0) return;
+
+        const item = equipment.find(
+            record => Number(record.equipment_id) === requestedId
+        );
+
+        if (
+            item &&
+            item.equipment_status === 'Available' &&
+            Number(item.available_quantity) > 0
+        ) {
+            openRequestModal(item);
+        }
+    }
+
+    initializeEquipmentPage();
 });
 

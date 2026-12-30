@@ -29,6 +29,7 @@
 
         <nav class="side-nav">
             <a href="../staff/dashboard.html" class="active"><i class="fa-solid fa-chart-line"></i><span>Dashboard</span></a>
+            <a href="../pages/equipment.html"><i class="fa-solid fa-computer"></i><span>Equipment Inventory</span></a>
             
             
             
@@ -79,22 +80,22 @@
             <div class="stats-grid">
                 <article class="stat-card">
                     <div class="stat-icon"><i class="fa-solid fa-computer"></i></div>
-                    <div><p>Total Equipment</p><strong>120</strong></div>
+                    <div><p>Total Equipment</p><strong id="totalEquipment">—</strong></div>
                 </article>
 
                 <article class="stat-card">
                     <div class="stat-icon"><i class="fa-solid fa-box-open"></i></div>
-                    <div><p>Available</p><strong>85</strong></div>
+                    <div><p>Available</p><strong id="availableEquipment">—</strong></div>
                 </article>
 
                 <article class="stat-card">
                     <div class="stat-icon"><i class="fa-solid fa-hand-holding"></i></div>
-                    <div><p>Borrowed</p><strong>25</strong></div>
+                    <div><p>Borrowed</p><strong id="borrowedEquipment">—</strong></div>
                 </article>
 
                 <article class="stat-card">
                     <div class="stat-icon"><i class="fa-solid fa-clock"></i></div>
-                    <div><p>Pending Requests</p><strong>10</strong></div>
+                    <div><p>Pending Requests</p><strong id="pendingRequests">—</strong></div>
                 </article>
             </div>
 
@@ -119,18 +120,17 @@
                             </tr>
                         </thead>
 
-                        <tbody>
-                            <tr><td>REQ-001</td><td>Alex Reyes</td><td>Laptop 01</td><td>Dec 20, 2026</td><td><span class="status pending">Pending</span></td></tr>
-                            <tr><td>REQ-002</td><td>Jamie Cruz</td><td>Projector 01</td><td>Dec 19, 2026</td><td><span class="status approved">Approved</span></td></tr>
-                            <tr><td>REQ-003</td><td>Sam Garcia</td><td>HDMI Cable</td><td>Dec 18, 2026</td><td><span class="status returned">Returned</span></td></tr>
+                        <tbody id="recentActivitiesBody">
+                            <tr>
+                                <td colspan="5" style="text-align: center;">
+                                    Loading recent activities...
+                                </td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
             </section>
-
-            <p class="demo-note">Demo content only — records will be loaded from MySQL after backend integration.</p>
-
-        </section>
+</section>
     </main>
 </div>
 <script src="../js/config.js"></script>

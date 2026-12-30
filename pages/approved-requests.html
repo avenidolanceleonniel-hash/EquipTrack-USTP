@@ -32,17 +32,17 @@
   <main class="main-area">
     <header class="topbar"><button class="icon-btn mobile-menu" id="menuToggle" aria-label="Toggle menu"><i class="fa-solid fa-bars"></i></button><div><h1>Approved Requests</h1><p class="muted">View requests approved for equipment borrowing.</p></div><div class="topbar-user"><span class="avatar">A</span><span>Administrator</span></div></header>
     <section class="page-content">
-      <div class="page-heading"><div><p class="eyebrow">EQUIPTRACK MANAGEMENT</p><h2>Approved Requests</h2><p class="muted">View requests approved for equipment borrowing.</p></div><button class="btn btn-primary" id="primaryAction"><i class="fa-solid fa-plus"></i> View Details</button></div>
+      <div class="page-heading"><div><p class="eyebrow">EQUIPTRACK MANAGEMENT</p><h2>Approved Requests</h2><p class="muted">View requests approved for equipment borrowing.</p></div></div>
       <section class="panel">
-        <div class="toolbar"><div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input id="tableSearch" type="search" placeholder="Search records..."></div><span class="muted record-count" id="recordCount">Sample records</span></div>
-        <div class="table-scroll"><table id="dataTable"><thead><tr><th>Request ID</th><th>Student</th><th>Equipment</th><th>Approved By</th><th>Approved At</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr><td>—</td><td>Sample record</td><td>Demo data</td><td>—</td><td>—</td><td>—</td></tr></tbody></table></div>
+        <div class="toolbar"><div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input id="tableSearch" type="search" placeholder="Search records..."></div><span class="muted record-count" id="recordCount">Loading approved requests...</span></div>
+        <div class="table-scroll"><table id="dataTable"><thead><tr><th>Request ID</th><th>Student</th><th>Equipment</th><th>Approved By</th><th>Approved At</th><th>Status</th><th>Actions</th></tr></thead><tbody><tr><td colspan="7" class="empty-state">Loading approved requests...</td></tr></tbody></table></div>
       </section>
-      <p class="demo-note">These are sample interface records, not live student or transaction data. Backend integration will connect this page to MySQL.</p>
+
     </section>
   </main>
 </div>
 <script src="../js/config.js"></script>
 <script src="../js/auth.js"></script>
 <script src="../js/app.js"></script>
-<script src="../js/borrowing.js"></script>
+<script src="../js/approved-requests.js"></script>
 </body></html>

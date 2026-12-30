@@ -22,10 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const response = await fetch(url, {
-            method: 'GET',
-            headers: {
-                Authorization: `Bearer ${token}`
-            }
+            headers: { Authorization: `Bearer ${token}` }
         });
 
         let result = {};
@@ -37,9 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (!response.ok) {
-            throw new Error(
-                result.message || `Request failed (${response.status}).`
-            );
+            throw new Error(result.message || `Request failed (${response.status}).`);
         }
 
         return result;
@@ -69,12 +64,26 @@ document.addEventListener('DOMContentLoaded', () => {
             });
     }
 
-    function getStatusClass(status) {
-        const normalized = String(status || '')
-            .toLowerCase()
-            .replace(/\s+/g, '-');
+    function formatDateTime(value) {
+        if (!value) return null;
 
-        return `status-${normalized}`;
+        const date = new Date(value);
+
+        return Number.isNaN(date.getTime())
+            ? null
+            : date.toLocaleString('en-PH', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit'
+            });
+    }
+
+    function getStatusClass(status) {
+        return `status-${String(status || 'unknown')
+            .toLowerCase()
+            .replace(/\s+/g, '-')}`;
     }
 
     function updateSummary() {
@@ -87,6 +96,75 @@ document.addEventListener('DOMContentLoaded', () => {
         completedElement.textContent = requests.filter(
             item => item.request_status === 'Returned'
         ).length;
+    }
+
+    function renderTracking(request) {
+        const tracking = [
+            {
+                label: 'Reviewed by',
+                value: request.reviewed_by_name
+            },
+            {
+                label: 'Decision date',
+                value: formatDateTime(request.approved_at)
+            },
+            {
+                label: 'Released by',
+                value: request.released_by_name
+            },
+            {
+                label: 'Release date',
+                value: formatDateTime(request.released_at)
+            },
+            {
+                label: 'Received by',
+                value: request.received_by_name
+            },
+            {
+                label: 'Return date',
+                value: formatDateTime(request.returned_at)
+            }
+        ].filter(item => item.value);
+
+        if (!tracking.length) return '';
+
+        return `
+            <div class="request-tracking">
+                <h4>Request Tracking</h4>
+                <div class="request-tracking-grid">
+                    ${tracking.map(item => `
+                        <div class="request-tracking-item">
+                            <small>${escapeHTML(item.label)}</small>
+                            <strong>${escapeHTML(item.value)}</strong>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    function renderItem(item) {
+        const requested = Number(item.quantity_requested) || 0;
+        const released = Number(item.quantity_released) || 0;
+        const returned = Number(item.quantity_returned) || 0;
+        const outstanding = Math.max(released - returned, 0);
+        const awaitingRelease = Math.max(requested - released, 0);
+
+        return `
+            <div class="request-item">
+                <div class="request-item-name">
+                    <strong>${escapeHTML(item.equipment_name)}</strong>
+                </div>
+
+                <div class="request-item-quantities">
+                    <span>Requested: ${requested}</span>
+                    <span>Released: ${released}</span>
+                    <span>Returned: ${returned}</span>
+                    <span>Awaiting Release: ${awaitingRelease}</span>
+                    <span>Currently Borrowed: ${outstanding}</span>
+                </div>
+            </div>
+        `;
     }
 
     function renderRequests() {
@@ -104,6 +182,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 request.requested_date,
                 request.due_date,
                 request.remarks,
+                request.staff_remarks,
+                request.reviewed_by_name,
+                request.released_by_name,
+                request.received_by_name,
                 itemNames
             ].join(' ').toLowerCase();
 
@@ -150,7 +232,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
 
                     <div class="request-details">
-
                         <div class="request-detail">
                             <small>Borrow Date</small>
                             <strong>${escapeHTML(formatDate(request.requested_date))}</strong>
@@ -170,24 +251,16 @@ document.addEventListener('DOMContentLoaded', () => {
                             <small>Equipment Items</small>
                             <strong>${items.length}</strong>
                         </div>
-
                     </div>
 
+                    ${renderTracking(request)}
+
                     <div class="request-items">
-                        <h4>Requested Equipment</h4>
+                        <h4>Equipment Quantity Details</h4>
 
                         ${
                             items.length
-                                ? items.map(item => `
-                                    <div class="request-item">
-                                        <span>${escapeHTML(item.equipment_name)}</span>
-                                        <span>
-                                            Requested: ${escapeHTML(item.quantity_requested)}
-                                            · Released: ${escapeHTML(item.quantity_released)}
-                                            · Returned: ${escapeHTML(item.quantity_returned)}
-                                        </span>
-                                    </div>
-                                `).join('')
+                                ? items.map(renderItem).join('')
                                 : '<p class="muted">No equipment details available.</p>'
                         }
                     </div>
@@ -196,8 +269,19 @@ document.addEventListener('DOMContentLoaded', () => {
                         request.remarks
                             ? `
                                 <div class="request-remarks">
-                                    <strong>Remarks:</strong>
+                                    <strong>Request / Review Remarks:</strong>
                                     ${escapeHTML(request.remarks)}
+                                </div>
+                            `
+                            : ''
+                    }
+
+                    ${
+                        request.staff_remarks
+                            ? `
+                                <div class="request-remarks">
+                                    <strong>Staff Return Remarks:</strong>
+                                    ${escapeHTML(request.staff_remarks)}
                                 </div>
                             `
                             : ''

@@ -4,14 +4,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const isAdmin = storedUser.role === 'Admin';
     const API = isAdmin ? ADMIN_API : `${ADMIN_API}/mine`;
 
-    if (!isAdmin) {
-        createButton.style.display = 'none';
-    }
-
     const body = document.getElementById('notificationsBody');
     const search = document.getElementById('tableSearch');
     const count = document.getElementById('recordCount');
     const createButton = document.getElementById('primaryAction');
+
+    const eyebrow = document.getElementById('notificationEyebrow');
+    const description = document.getElementById('notificationDescription');
+
+    if (!isAdmin) {
+        createButton.style.display = 'none';
+
+        if (eyebrow) eyebrow.textContent = 'STAFF WORKSPACE';
+        if (description) {
+            description.textContent =
+                'View transaction updates and notifications assigned to your account.';
+        }
+    } else {
+        if (eyebrow) eyebrow.textContent = 'SYSTEM OVERSIGHT';
+        if (description) {
+            description.textContent =
+                'Review system notifications and send notices to EquipTrack accounts.';
+        }
+    }
 
     let notifications = [];
     let users = [];
@@ -61,10 +76,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function formatDate(value) {
-        if (!value) return '—';
+        if (!value) return 'ï¿½';
         const date = new Date(value);
         return Number.isNaN(date.getTime())
-            ? '—'
+            ? 'ï¿½'
             : date.toLocaleString();
     }
 
@@ -99,6 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 item.role,
                 item.title,
                 item.message,
+                item.notification_type,
                 item.is_read ? 'read' : 'unread',
                 item.created_at
             ].join(' ').toLowerCase();
@@ -120,12 +136,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 <tr>
                     <td>${escapeHTML(formatDate(item.created_at))}</td>
                     <td>
-                        <strong>${escapeHTML(item.username)}</strong>
-                        <br><small>${escapeHTML(item.role)}</small>
+                        <strong>${isAdmin ? escapeHTML(item.username || 'Unknown account') : 'You'}</strong>
+                        <br><small>${isAdmin ? escapeHTML(item.role || '') : 'Staff account'}</small>
                     </td>
                     <td>
                         <strong>${escapeHTML(item.title)}</strong>
                         <br><small>${escapeHTML(item.message)}</small>
+                        ${item.notification_type
+                            ? `<br><small class="notification-type">${escapeHTML(item.notification_type.replace(/_/g, ' '))}</small>`
+                            : ''}
                     </td>
                     <td>
                         <span class="status-badge">${isRead ? 'Read' : 'Unread'}</span>

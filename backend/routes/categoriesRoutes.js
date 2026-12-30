@@ -1,5 +1,4 @@
-
-const express = require('express');
+﻿const express = require('express');
 const router = express.Router();
 
 const {
@@ -14,11 +13,12 @@ const {
     authorizeRoles
 } = require('../middleware/authMiddleware');
 
-router.use(authenticateToken, authorizeRoles('Admin'));
+router.use(authenticateToken);
 
-router.get('/', getCategories);
-router.post('/', addCategory);
-router.put('/:id', updateCategory);
-router.delete('/:id', deleteCategory);
+router.get('/', authorizeRoles('Admin', 'Staff'), getCategories);
+
+router.post('/', authorizeRoles('Admin'), addCategory);
+router.put('/:id', authorizeRoles('Admin'), updateCategory);
+router.delete('/:id', authorizeRoles('Admin'), deleteCategory);
 
 module.exports = router;

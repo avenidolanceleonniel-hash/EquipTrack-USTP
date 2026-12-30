@@ -138,9 +138,9 @@ document.addEventListener('DOMContentLoaded', () => {
             color: #93c5fd;
         }
 
-        .equipment-delete {
-            background: #4c2020;
-            color: #fca5a5;
+        .equipment-adjust {
+            background: #51451f;
+            color: #facc15;
         }
 
         .equipment-status {
@@ -204,10 +204,12 @@ document.addEventListener('DOMContentLoaded', () => {
             throw new Error('Your session has expired. Please log in again.');
         }
 
+        const isFormData = options.body instanceof FormData;
+
         const response = await fetch(url, {
             ...options,
             headers: {
-                'Content-Type': 'application/json',
+                ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
                 Authorization: `Bearer ${token}`,
                 ...(options.headers || {})
             }
@@ -291,8 +293,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     </td>
 
                     <td>
-                        <strong>${escapeHTML(item.equipment_name)}</strong>
-                    </td>
+    <a
+        href="../equipment-details.html?id=${Number(item.equipment_id)}"
+        style="display:inline-flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:600;">
+        ${item.image_url
+            ? `<img src="${escapeHTML((String(item.image_url).startsWith('http') ? item.image_url : window.EQUIPTRACK_API_BASE.replace(/\/api\/?$/, '') + item.image_url))}" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:7px;">`
+            : `<span style="width:42px;height:42px;display:grid;place-items:center;background:#26372a;border-radius:7px;"><i class="fa-solid fa-box"></i></span>`
+        }
+        <span>${escapeHTML(item.equipment_name)}</span>
+    </a>
+</td>
 
                     <td>${escapeHTML(item.category_name)}</td>
 
@@ -322,11 +332,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         </button>
 
                         <button
-                            class="equipment-action-btn equipment-delete"
-                            data-action="delete"
+                            class="equipment-action-btn equipment-adjust"
+                            data-action="adjust"
                             data-id="${Number(item.equipment_id)}"
-                            title="Delete equipment">
-                            <i class="fa-solid fa-trash"></i>
+                            title="Adjust inventory">
+                            <i class="fa-solid fa-boxes-stacked"></i>
                         </button>
                     </td>
                 </tr>
@@ -389,6 +399,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 id="totalQuantity"
                                 min="0"
                                 step="1"
+                                ${item ? "readonly" : ""}
                                 value="${item ? Number(item.total_quantity) : 1}"
                                 required>
                         </div>
@@ -400,6 +411,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 id="availableQuantity"
                                 min="0"
                                 step="1"
+                                ${item ? "readonly" : ""}
                                 value="${item ? Number(item.available_quantity) : 1}"
                                 required>
                         </div>
@@ -417,6 +429,19 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>
 
 
+                    <div class="form-group">
+                        <label for="equipmentImage">Equipment Image (Optional)</label>
+                        <input
+                            type="file"
+                            id="equipmentImage"
+                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+                        <small>JPG, PNG, or WEBP. Maximum file size: 5 MB. Choose another image to replace the existing one.</small>
+                        <img
+                            id="equipmentImagePreview"
+                            src="${item?.image_url ? (String(item.image_url).startsWith('http') ? item.image_url : `${window.EQUIPTRACK_API_BASE.replace(/\/api\/?$/, '')}${item.image_url}`) : ''}"
+                            alt="Equipment image preview"
+                            style="display: ${item?.image_url ? 'block' : 'none'}; max-width: 220px; max-height: 160px; object-fit: contain; margin-top: 12px; border-radius: 8px;">
+                    </div>
                     <div class="form-group">
                         <label for="equipmentStatus">Equipment Status *</label>
                         <select id="equipmentStatus" required>
@@ -441,6 +466,32 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
 
         document.body.appendChild(overlay);
+
+        const imageInput = document.getElementById('equipmentImage');
+        const imagePreview = document.getElementById('equipmentImagePreview');
+
+        imageInput.addEventListener('change', () => {
+            const file = imageInput.files[0];
+
+            if (!file) return;
+
+            const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+
+            if (!allowedTypes.includes(file.type)) {
+                alert('Only JPG, PNG, and WEBP images are allowed.');
+                imageInput.value = '';
+                return;
+            }
+
+            if (file.size > 5 * 1024 * 1024) {
+                alert('Image size must not exceed 5 MB.');
+                imageInput.value = '';
+                return;
+            }
+
+            imagePreview.src = URL.createObjectURL(file);
+            imagePreview.style.display = 'block';
+        });
 
         document.getElementById('equipmentName').focus();
 
@@ -486,18 +537,20 @@ document.addEventListener('DOMContentLoaded', () => {
         const rental_rate =
             document.getElementById('rentalRate').value.trim();
 
+        const wasEditing = editingId !== null;
+
         if (!equipment_name || !category_id) {
             alert('Please complete the equipment name and category.');
             return;
         }
 
-        if (
+        if (!wasEditing && (
             !Number.isInteger(total_quantity) ||
             !Number.isInteger(available_quantity) ||
             total_quantity < 0 ||
             available_quantity < 0 ||
             available_quantity > total_quantity
-        ) {
+        )) {
             alert('Please enter valid quantities. Available quantity cannot exceed total quantity.');
             return;
         }
@@ -511,7 +564,6 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        const wasEditing = editingId !== null;
 
         const url = wasEditing
             ? `${API_URL}/${editingId}`
@@ -531,12 +583,37 @@ document.addEventListener('DOMContentLoaded', () => {
                     category_id,
                     equipment_name,
                     description,
-                    total_quantity,
-                    available_quantity,
+                    ...(!wasEditing ? {
+                        total_quantity,
+                        available_quantity
+                    } : {}),
                     equipment_status,
                     rental_rate: Number(rental_rate)
                 })
             });
+
+                        const equipmentId = wasEditing
+                ? editingId
+                : Number(data.equipmentId);
+
+            const imageFile = document.getElementById('equipmentImage')?.files?.[0];
+
+            if (imageFile) {
+                const formData = new FormData();
+                formData.append('image', imageFile);
+
+                try {
+                    await apiRequest(`${API_URL}/${equipmentId}/image`, {
+                        method: 'POST',
+                        body: formData
+                    });
+                } catch (imageError) {
+                    closeModal();
+                    alert(`${data.message}\n\nHowever, the image upload failed: ${imageError.message}`);
+                    await loadEquipment();
+                    return;
+                }
+            }
 
             closeModal();
 
@@ -556,33 +633,143 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    async function deleteEquipment(id) {
-        const item = equipment.find(record =>
-            Number(record.equipment_id) === Number(id)
-        );
-
+    function openAdjustmentModal(item) {
         if (!item) return;
 
-        const confirmed = confirm(
-            `Are you sure you want to delete "${item.equipment_name}"?`
-        );
+        const overlay = document.createElement('div');
+        overlay.className = 'equipment-modal-overlay';
+        overlay.id = 'equipmentAdjustmentModal';
 
-        if (!confirmed) return;
+        overlay.innerHTML = `
+            <div class="equipment-modal">
+                <h2>Adjust Inventory</h2>
 
-        try {
-            const data = await apiRequest(`${API_URL}/${id}`, {
-                method: 'DELETE'
-            });
+                <p><strong>${escapeHTML(item.equipment_name)}</strong></p>
 
-            alert(data.message);
+                <p>
+                    Total Quantity: ${Number(item.total_quantity)}<br>
+                    Available Quantity: ${Number(item.available_quantity)}
+                </p>
 
-            await loadEquipment();
+                <form id="equipmentAdjustmentForm">
+                    <div class="form-group">
+                        <label for="adjustmentType">Adjustment Type *</label>
+                        <select id="adjustmentType" required>
+                            <option value="Increase">Increase inventory</option>
+                            <option value="Decrease">Decrease inventory</option>
+                        </select>
+                    </div>
 
-        } catch (error) {
-            alert(error.message);
-        }
+                    <div class="form-group">
+                        <label for="adjustmentQuantity">Quantity *</label>
+                        <input
+                            type="number"
+                            id="adjustmentQuantity"
+                            min="1"
+                            step="1"
+                            placeholder="Enter quantity"
+                            required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="adjustmentReason">Reason *</label>
+                        <textarea
+                            id="adjustmentReason"
+                            maxlength="500"
+                            placeholder="Explain why this inventory adjustment is needed"
+                            required></textarea>
+                    </div>
+
+                    <div class="equipment-modal-actions">
+                        <button
+                            type="button"
+                            class="equipment-cancel"
+                            id="cancelAdjustment">
+                            Cancel
+                        </button>
+
+                        <button type="submit" class="equipment-save">
+                            Save Adjustment
+                        </button>
+                    </div>
+                </form>
+            </div>
+        `;
+
+        document.body.appendChild(overlay);
+
+        const form = document.getElementById('equipmentAdjustmentForm');
+        const submitButton = form.querySelector('.equipment-save');
+
+        document.getElementById('cancelAdjustment')
+            .addEventListener('click', () => overlay.remove());
+
+        overlay.addEventListener('click', event => {
+            if (event.target === overlay) {
+                overlay.remove();
+            }
+        });
+
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+
+            const adjustmentType =
+                document.getElementById('adjustmentType').value;
+
+            const quantity =
+                Number(document.getElementById('adjustmentQuantity').value);
+
+            const reason =
+                document.getElementById('adjustmentReason').value.trim();
+
+            if (!Number.isInteger(quantity) || quantity < 1) {
+                alert('Enter a valid whole-number quantity greater than zero.');
+                return;
+            }
+
+            if (!reason) {
+                alert('Please provide a reason for this adjustment.');
+                return;
+            }
+
+            submitButton.disabled = true;
+            submitButton.textContent = 'Saving...';
+
+            try {
+                const data = await apiRequest(
+                    `${API_URL}/${Number(item.equipment_id)}/adjust-inventory`,
+                    {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            adjustmentType,
+                            quantity,
+                            reason
+                        })
+                    }
+                );
+
+                overlay.remove();
+
+                const inventory = data.inventory;
+
+                alert(
+                    `${data.message}\n\n` +
+                    `Total: ${inventory.totalBefore} → ${inventory.totalAfter}\n` +
+                    `Available: ${inventory.availableBefore} → ${inventory.availableAfter}`
+                );
+
+                await loadEquipment();
+
+            } catch (error) {
+                alert(error.message);
+
+                if (submitButton.isConnected) {
+                    submitButton.disabled = false;
+                    submitButton.textContent = 'Save Adjustment';
+                }
+            }
+        });
     }
-
     if (addButton) {
         addButton.addEventListener('click', () => {
             if (categories.length === 0) {
@@ -616,12 +803,38 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        if (action === 'delete') {
-            deleteEquipment(id);
+        if (action === 'adjust') {
+            const item = equipment.find(record =>
+                Number(record.equipment_id) === id
+            );
+
+            if (item) {
+                openAdjustmentModal(item);
+            }
         }
     });
 
-    loadEquipment();
+    async function initializeEquipmentPage() {
+        await loadEquipment();
+
+        const requestedId = Number(
+            new URLSearchParams(window.location.search).get('edit')
+        );
+
+        if (!Number.isInteger(requestedId) || requestedId <= 0) return;
+
+        const item = equipment.find(
+            record => Number(record.equipment_id) === requestedId
+        );
+
+        if (item) {
+            openModal(item);
+        } else {
+            console.warn('Requested equipment record was not found.');
+        }
+    }
+
+    initializeEquipmentPage();
 
     console.info('EquipTrack Equipment Inventory module initialized.');
 });

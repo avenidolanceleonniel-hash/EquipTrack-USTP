@@ -1,4 +1,4 @@
-﻿const { db } = require('../config/db');
+const { db } = require('../config/db');
 
 const getStudentEquipment = async (req, res) => {
     try {
@@ -7,6 +7,7 @@ const getStudentEquipment = async (req, res) => {
                 e.equipment_id,
                 e.equipment_name,
                 e.description,
+                e.image_url,
                 e.total_quantity,
                 e.available_quantity,
                 e.equipment_status,
@@ -15,7 +16,7 @@ const getStudentEquipment = async (req, res) => {
             FROM equipment e
             INNER JOIN categories c
                 ON e.category_id = c.category_id
-            ORDER BY e.equipment_name ASC
+            WHERE e.is_archived = 0
         `);
 
         res.json({ success: true, equipment });
@@ -28,6 +29,55 @@ const getStudentEquipment = async (req, res) => {
     }
 };
 
+const getStudentEquipmentById = async (req, res) => {
+    try {
+        const equipmentId = Number(req.params.id);
+
+        if (!Number.isInteger(equipmentId) || equipmentId <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid equipment ID.'
+            });
+        }
+
+        const [rows] = await db.execute(`
+            SELECT
+                e.equipment_id,
+                e.equipment_name,
+                e.description,
+                e.image_url,
+                e.total_quantity,
+                e.available_quantity,
+                e.equipment_status,
+                e.rental_rate,
+                c.category_name
+            FROM equipment e
+            INNER JOIN categories c
+                ON e.category_id = c.category_id
+            WHERE e.equipment_id = ?
+              AND e.is_archived = 0
+            LIMIT 1
+        `, [equipmentId]);
+
+        if (!rows.length) {
+            return res.status(404).json({
+                success: false,
+                message: 'Equipment not found.'
+            });
+        }
+
+        return res.json({
+            success: true,
+            equipment: rows[0]
+        });
+    } catch (error) {
+        console.error('Get student equipment details error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Failed to load equipment details.'
+        });
+    }
+};
 const getMyBorrowingRequests = async (req, res) => {
     try {
         const studentId = Number(req.user.studentId);
@@ -41,16 +91,78 @@ const getMyBorrowingRequests = async (req, res) => {
 
         const [requests] = await db.execute(`
             SELECT
-                request_id,
-                purpose,
-                requested_date,
-                due_date,
-                request_status,
-                remarks,
-                created_at
-            FROM borrowing_requests
-            WHERE student_id = ?
-            ORDER BY request_id DESC
+                br.request_id,
+                br.purpose,
+                br.requested_date,
+                br.due_date,
+                br.request_status,
+                br.remarks,
+                br.created_at,
+                br.approved_at,
+
+                CASE
+                    WHEN reviewer_user.role = 'Admin'
+                        THEN CONCAT(
+                            'Administrator (',
+                            reviewer_user.username,
+                            ')'
+                        )
+                    WHEN approver_staff.staff_id IS NOT NULL
+                        THEN CONCAT(
+                            approver_staff.first_name,
+                            ' ',
+                            approver_staff.last_name
+                        )
+                    ELSE reviewer_user.username
+                END AS reviewed_by_name,
+
+                tl.released_at,
+                tl.returned_at,
+                tl.staff_remarks,
+
+                COALESCE(
+                    NULLIF(TRIM(CONCAT(
+                        COALESCE(release_staff.first_name, ''),
+                        ' ',
+                        COALESCE(release_staff.last_name, '')
+                    )), ''),
+                    release_user.username
+                ) AS released_by_name,
+
+                COALESCE(
+                    NULLIF(TRIM(CONCAT(
+                        COALESCE(receive_staff.first_name, ''),
+                        ' ',
+                        COALESCE(receive_staff.last_name, '')
+                    )), ''),
+                    receive_user.username
+                ) AS received_by_name
+
+            FROM borrowing_requests br
+
+            LEFT JOIN user_accounts reviewer_user
+                ON br.approved_by_user_id = reviewer_user.user_id
+
+            LEFT JOIN staff approver_staff
+                ON reviewer_user.staff_id = approver_staff.staff_id
+
+            LEFT JOIN time_logs tl
+                ON br.request_id = tl.request_id
+
+            LEFT JOIN staff release_staff
+                ON tl.released_by = release_staff.staff_id
+
+            LEFT JOIN user_accounts release_user
+                ON tl.released_by_user_id = release_user.user_id
+
+            LEFT JOIN staff receive_staff
+                ON tl.received_by = receive_staff.staff_id
+
+            LEFT JOIN user_accounts receive_user
+                ON tl.received_by_user_id = receive_user.user_id
+
+            WHERE br.student_id = ?
+            ORDER BY br.request_id DESC
         `, [studentId]);
 
         const [details] = await db.execute(`
@@ -249,6 +361,28 @@ const createMyBorrowingRequest = async (req, res) => {
             ]);
         }
 
+
+        const requestReference = `REQ-${String(result.insertId).padStart(3, "0")}`;
+        const requestMessage = `Student ID ${studentId} submitted borrowing request ${requestReference}. Please review the pending request.`;
+
+        const [recipients] = await connection.execute(
+            "SELECT user_id, role FROM user_accounts WHERE role IN ('Admin', 'Staff') AND is_active = 1 ORDER BY CASE WHEN role = 'Admin' THEN 0 ELSE 1 END, user_id ASC"
+        );
+
+        let adminNotificationCreated = false;
+
+        for (const recipient of recipients) {
+            if (recipient.role === "Admin") {
+                if (adminNotificationCreated) continue;
+                adminNotificationCreated = true;
+            }
+
+            await connection.execute(
+                "INSERT INTO notifications (user_id, title, message, notification_type, reference_id, is_read) VALUES (?, 'New Borrowing Request', ?, 'REQUEST_SUBMITTED', ?, 0)",
+                [recipient.user_id, requestMessage, result.insertId]
+            );
+        }
+
         await connection.commit();
 
         res.status(201).json({
@@ -352,9 +486,8 @@ const getMyPayments = async (req, res) => {
 };
 module.exports = {
     getStudentEquipment,
+    getStudentEquipmentById,
     getMyBorrowingRequests,
     createMyBorrowingRequest,
     getMyPayments
 };
-
-

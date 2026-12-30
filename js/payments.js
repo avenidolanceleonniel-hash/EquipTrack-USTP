@@ -1,6 +1,9 @@
 document.addEventListener('DOMContentLoaded', () => {
     const API_URL = `${window.EQUIPTRACK_API_BASE}/payments`;
     const token = () => sessionStorage.getItem('equiptrack_token');
+    const currentUser = typeof EquipTrackAuth !== 'undefined' ? EquipTrackAuth.getUser() : null;
+    const userRole = currentUser?.role || '';
+    const isAdmin = userRole === 'Admin';
 
     const tableBody = document.getElementById('paymentsTableBody');
     const searchInput = document.getElementById('tableSearch');
@@ -19,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
     })[char]);
 
     const formatDate = value => {
-        if (!value) return '—';
+        if (!value) return '\u2014';
         return String(value).replace('T', ' ').slice(0, 16);
     };
 
@@ -33,7 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
         { minimumFractionDigits: 2, maximumFractionDigits: 2 }
     );
 
-    const peso = value => `?${formatAmount(value)}`;
+    const peso = value => `\u20B1${formatAmount(value)}`;
 
     const localDateTime = () => {
         const now = new Date();
@@ -179,6 +182,7 @@ document.addEventListener('DOMContentLoaded', () => {
             .type-legacy { background: #475569; color: #f1f5f9; }
 
             .payment-status-paid { background: #14532d; color: #dcfce7; }
+            .payment-status-received { background: #0f766e; color: #ccfbf1; }
             .payment-status-pending { background: #78350f; color: #fef3c7; }
             .payment-status-unpaid { background: #7f1d1d; color: #fee2e2; }
             .payment-status-partial { background: #1e40af; color: #dbeafe; }
@@ -230,6 +234,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function statusHTML(status) {
         const classes = {
             Paid: 'payment-status-paid',
+            Received: 'payment-status-received',
             Pending: 'payment-status-pending',
             Unpaid: 'payment-status-unpaid',
             'Partially Paid': 'payment-status-partial',
@@ -275,7 +280,7 @@ document.addEventListener('DOMContentLoaded', () => {
         tableBody.innerHTML = filtered.map(record => {
             const id = Number(record.payment_id);
             const type = record.payment_type || 'Legacy';
-            const canEdit = type === 'Installment';
+            const canManage = isAdmin;
 
             const paid = Number(record.total_paid || 0);
             const balance = record.remaining_balance === null ||
@@ -283,16 +288,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? null
                 : Number(record.remaining_balance);
 
-            let actions = '<span class="payment-protected">Protected</span>';
+            let actions = '<span class="payment-protected">View only</span>';
 
-            if (canEdit) {
+            if (canManage) {
                 actions = `
                     <button class="payment-action payment-edit"
-                        data-action="edit" data-id="${id}" title="Edit installment">
+                        data-action="edit" data-id="${id}" title="Edit ${escapeHTML(type)}">
                         <i class="fa-solid fa-pen"></i>
                     </button>
                     <button class="payment-action payment-delete"
-                        data-action="delete" data-id="${id}" title="Delete installment">
+                        data-action="delete" data-id="${id}" title="Delete ${escapeHTML(type)}">
                         <i class="fa-solid fa-trash"></i>
                     </button>`;
             }
@@ -311,9 +316,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     <td class="payment-amount">${peso(record.amount)}</td>
                     <td>${peso(paid)}</td>
                     <td class="payment-amount">
-                        ${balance === null ? '—' : peso(balance)}
+                        ${balance === null ? '\u2014' : peso(balance)}
                     </td>
-                    <td>${escapeHTML(record.payment_method || '—')}</td>
+                    <td>${escapeHTML(record.payment_method || '\u2014')}</td>
                     <td>${formatDate(record.payment_date)}</td>
                     <td>${statusHTML(record.payment_status)}</td>
                     <td>${actions}</td>
@@ -385,6 +390,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function openModal(record = null) {
+        if (record && !isAdmin) return;
         injectStyles();
         closeModal();
 
@@ -392,19 +398,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const requestHTML = editing
             ? `<option value="${Number(record.request_id)}" selected>
-                REQ-${String(record.request_id).padStart(3, '0')} —
+                REQ-${String(record.request_id).padStart(3, '0')} \u2014
                 ${escapeHTML(record.student_name)}
                </option>`
             : requestOptions.map(item => `
                 <option value="${item.request_id}">
-                    REQ-${String(item.request_id).padStart(3, '0')} —
+                    REQ-${String(item.request_id).padStart(3, '0')} \u2014
                     ${escapeHTML(item.student_name)}
                     (${escapeHTML(item.student_number)})
                 </option>
             `).join('');
 
         const methods = ['Cash', 'GCash', 'Bank Transfer', 'Other'];
-        const statuses = ['Pending', 'Paid'];
 
         const methodHTML = methods.map(method => `
             <option value="${method}"
@@ -413,10 +418,11 @@ document.addEventListener('DOMContentLoaded', () => {
             </option>
         `).join('');
 
-        const statusHTML = statuses.map(status => `
+        const installmentStatuses = ['Pending', 'Received'];
+
+        const installmentStatusHTML = installmentStatuses.map(status => `
             <option value="${status}"
-                ${record?.payment_status === status ? 'selected' : ''}
-                ${!record && status === 'Paid' ? 'selected' : ''}>
+                ${record?.payment_status === status ? 'selected' : ''}>
                 ${status}
             </option>
         `).join('');
@@ -461,13 +467,13 @@ document.addEventListener('DOMContentLoaded', () => {
                                 </div>
                                 <div class="payment-summary-row balance">
                                     <span>Current Balance</span>
-                                    <strong>${record.remaining_balance == null ? '—' : peso(record.remaining_balance)}</strong>
+                                    <strong>${record.remaining_balance == null ? '\u2014' : peso(record.remaining_balance)}</strong>
                                 </div>
                             </div>
                         `}
 
                         <div class="payment-field">
-                            <label>Installment Amount (?)</label>
+                            <label>Installment Amount (\u20B1)</label>
                             <input type="number" id="paymentAmount"
                                 min="0.01" step="0.01"
                                 max="${editing && record.remaining_balance != null
@@ -485,12 +491,15 @@ document.addEventListener('DOMContentLoaded', () => {
                             </select>
                         </div>
 
-                        <div class="payment-field">
-                            <label>Payment Status</label>
-                            <select id="paymentStatus" required>
-                                ${statusHTML}
-                            </select>
-                        </div>
+
+                        ${editing ? `
+                            <div class="payment-field">
+                                <label>Payment Status</label>
+                                <select id="paymentStatus" required>
+                                    ${installmentStatusHTML}
+                                </select>
+                            </div>
+                        ` : ''}
 
                         <div class="payment-field">
                             <label>Payment Date</label>
@@ -549,6 +558,202 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!editing) updateRequestSummary();
     }
 
+    function openAdminRecordModal(record) {
+        if (!isAdmin || !record) return;
+
+        const type = record.payment_type || 'Legacy';
+        if (type !== 'Invoice' && type !== 'Legacy') return;
+
+        injectStyles();
+        closeModal();
+
+        const isInvoice = type === 'Invoice';
+        const methods = ['Cash', 'GCash', 'Bank Transfer', 'Other'];
+        const statuses = [
+            'Pending',
+            'Paid',
+            'Partially Paid',
+            'Unpaid',
+            'Refunded'
+        ];
+
+        const methodHTML = methods.map(method => `
+            <option value="${method}"
+                ${record.payment_method === method ? 'selected' : ''}>
+                ${method}
+            </option>
+        `).join('');
+
+        const statusHTML = statuses.map(status => `
+            <option value="${status}"
+                ${record.payment_status === status ? 'selected' : ''}>
+                ${status}
+            </option>
+        `).join('');
+
+        const dateValue = record.payment_date
+            ? String(record.payment_date).replace(' ', 'T').slice(0, 16)
+            : '';
+
+        const overlay = document.createElement('div');
+        overlay.className = 'payment-modal-overlay';
+
+        overlay.innerHTML = `
+            <div class="payment-modal">
+                <h2>Edit ${type} Record</h2>
+
+                <p class="muted" style="margin-bottom:18px;">
+                    ${isInvoice
+                        ? 'Adjust the official rental invoice amount. Payment status is recalculated automatically from paid installments.'
+                        : 'Update this historical payment record. Legacy records remain separate from the current invoice and installment workflow.'}
+                </p>
+
+                <form id="adminPaymentForm">
+                    <div class="payment-form-grid">
+
+                        <div class="payment-field full">
+                            <label>Borrowing Request / Student</label>
+                            <input type="text" disabled
+                                value="REQ-${String(record.request_id).padStart(3, '0')} ï¿½ ${escapeHTML(record.student_name)}">
+                        </div>
+
+                        ${isInvoice ? `
+                            <div class="payment-summary">
+                                <div class="payment-summary-row">
+                                    <span>Currently Paid</span>
+                                    <strong>${peso(record.total_paid)}</strong>
+                                </div>
+                                <div class="payment-summary-row balance">
+                                    <span>Current Balance</span>
+                                    <strong>${record.remaining_balance == null
+                                        ? '\u2014'
+                                        : peso(record.remaining_balance)}</strong>
+                                </div>
+                            </div>
+                        ` : ''}
+
+                        <div class="payment-field full">
+                            <label>${isInvoice ? 'Invoice Amount' : 'Legacy Payment Amount'} (\u20B1)</label>
+                            <input type="number" id="adminPaymentAmount"
+                                min="0.01" step="0.01"
+                                value="${Number(record.amount).toFixed(2)}"
+                                required>
+                        </div>
+
+                        ${!isInvoice ? `
+                            <div class="payment-field">
+                                <label>Payment Method</label>
+                                <select id="adminPaymentMethod" required>
+                                    ${methodHTML}
+                                </select>
+                            </div>
+
+                            <div class="payment-field">
+                                <label>Payment Status</label>
+                                <select id="adminPaymentStatus" required>
+                                    ${statusHTML}
+                                </select>
+                            </div>
+
+                            <div class="payment-field full">
+                                <label>Payment Date</label>
+                                <input type="datetime-local" id="adminPaymentDate"
+                                    value="${dateValue}">
+                            </div>
+
+                            <div class="payment-field full">
+                                <label>Reference Number</label>
+                                <input type="text" id="adminPaymentReference"
+                                    maxlength="100"
+                                    value="${escapeHTML(record.reference_number || '')}">
+                            </div>
+                        ` : ''}
+
+                        <div class="payment-field full">
+                            <label>Remarks</label>
+                            <textarea id="adminPaymentRemarks"
+                                placeholder="Optional notes">${escapeHTML(record.remarks || '')}</textarea>
+                        </div>
+                    </div>
+
+                    <div class="payment-modal-actions">
+                        <button type="button" class="btn btn-secondary"
+                            id="cancelAdminPayment">Cancel</button>
+                        <button type="submit" class="btn btn-primary">
+                            Save Changes
+                        </button>
+                    </div>
+                </form>
+            </div>`;
+
+        overlay.addEventListener('click', event => {
+            if (event.target === overlay) closeModal();
+        });
+
+        document.body.appendChild(overlay);
+
+        document.getElementById('cancelAdminPayment')
+            .addEventListener('click', closeModal);
+
+        document.getElementById('adminPaymentForm')
+            .addEventListener('submit', async event => {
+                event.preventDefault();
+
+                const amount = Number(
+                    document.getElementById('adminPaymentAmount').value
+                );
+
+                if (!Number.isFinite(amount) || amount <= 0) {
+                    alert('Enter a valid amount greater than zero.');
+                    return;
+                }
+
+                const payload = {
+                    requestId: Number(record.request_id),
+                    amount: amount.toFixed(2),
+                    remarks: document.getElementById('adminPaymentRemarks').value.trim()
+                };
+
+                if (!isInvoice) {
+                    payload.paymentMethod =
+                        document.getElementById('adminPaymentMethod').value;
+                    payload.paymentStatus =
+                        document.getElementById('adminPaymentStatus').value;
+                    payload.paymentDate =
+                        document.getElementById('adminPaymentDate').value
+                            ? document.getElementById('adminPaymentDate').value.replace('T', ' ') + ':00'
+                            : null;
+                    payload.referenceNumber =
+                        document.getElementById('adminPaymentReference').value.trim();
+                }
+
+                const submitButton = document.querySelector(
+                    '#adminPaymentForm button[type="submit"]'
+                );
+
+                try {
+                    submitButton.disabled = true;
+                    submitButton.textContent = 'Saving...';
+
+                    await apiRequest(`${API_URL}/${record.payment_id}`, {
+                        method: 'PUT',
+                        body: JSON.stringify(payload)
+                    });
+
+                    closeModal();
+                    alert(`${type} record updated successfully.`);
+                    await loadPayments();
+
+                } catch (error) {
+                    alert(error.message);
+
+                    if (submitButton) {
+                        submitButton.disabled = false;
+                        submitButton.textContent = 'Save Changes';
+                    }
+                }
+            });
+    }
     async function savePayment(record) {
         const editing = Boolean(record);
 
@@ -563,13 +768,17 @@ document.addEventListener('DOMContentLoaded', () => {
             requestId: document.getElementById('paymentRequest').value,
             amount: amount.toFixed(2),
             paymentMethod: document.getElementById('paymentMethod').value,
-            paymentStatus: document.getElementById('paymentStatus').value,
             paymentDate: document.getElementById('paymentDate').value
                 ? document.getElementById('paymentDate').value.replace('T', ' ') + ':00'
                 : null,
             referenceNumber: document.getElementById('paymentReference').value.trim(),
             remarks: document.getElementById('paymentRemarks').value.trim()
         };
+
+        if (editing) {
+            payload.paymentStatus =
+                document.getElementById('paymentStatus').value;
+        }
 
         try {
             const button = document.querySelector('#paymentForm button[type="submit"]');
@@ -603,15 +812,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function deletePayment(id) {
         const record = records.find(item => Number(item.payment_id) === id);
-        if (!record || record.payment_type !== 'Installment') return;
+        if (!record) return;
+
+        const type = record.payment_type || 'Legacy';
+
+        if (!isAdmin) return;
+
+        const warning = type === 'Invoice'
+            ? '\n\nDeletion will be rejected if installment records are attached.'
+            : type === 'Installment'
+                ? '\n\nThe invoice balance will be recalculated.'
+                : '\n\nThis removes a historical payment record.';
 
         if (!confirm(
-            `Delete installment PAY-${String(id).padStart(3, '0')} for ${record.student_name}?\n\nThe invoice balance will be recalculated.`
+            `Delete ${type} PAY-${String(id).padStart(3, '0')} for ${record.student_name}?${warning}`
         )) return;
 
         try {
             await apiRequest(`${API_URL}/${id}`, { method: 'DELETE' });
-            alert('Installment deleted successfully.');
+            alert(`${type} record deleted successfully.`);
             await loadPayments();
         } catch (error) {
             alert(error.message);
@@ -637,11 +856,25 @@ document.addEventListener('DOMContentLoaded', () => {
         const action = button.dataset.action;
         const record = records.find(item => Number(item.payment_id) === id);
 
-        if (!record || record.payment_type !== 'Installment') return;
+        if (!record) return;
 
-        if (action === 'edit') openModal(record);
-        if (action === 'delete') deletePayment(id);
+        const type = record.payment_type || 'Legacy';
+
+        if (!isAdmin) return;
+
+        if (action === 'edit') {
+            if (type === 'Installment') {
+                openModal(record);
+            } else {
+                openAdminRecordModal(record);
+            }
+        }
+
+        if (action === 'delete') {
+            deletePayment(id);
+        }
     });
 
+    injectStyles();
     loadPayments();
 });

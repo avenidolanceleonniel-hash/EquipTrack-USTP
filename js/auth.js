@@ -96,7 +96,6 @@ const EquipTrackAuth = {
                     'students.html',
                     'staff.html',
                     'categories.html',
-                    'equipment.html',
                     'settings.html'
                 ];
 

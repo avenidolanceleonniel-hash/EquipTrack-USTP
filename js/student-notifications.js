@@ -71,7 +71,12 @@ document.addEventListener('DOMContentLoaded', () => {
             DUE_TOMORROW: 'Due Tomorrow',
             DUE_TODAY: 'Due Today',
             OVERDUE: 'Overdue',
-            RETURNED: 'Return Confirmation'
+            RETURNED: 'Return Confirmation',
+            REQUEST_APPROVED: 'Request Approved',
+            REQUEST_REJECTED: 'Request Rejected',
+            EQUIPMENT_RELEASED: 'Equipment Released',
+            EQUIPMENT_RETURNED: 'Equipment Returned',
+            PAYMENT_RECORDED: 'Payment Recorded'
         };
 
         return types[type] || 'General Notice';
@@ -82,7 +87,12 @@ document.addEventListener('DOMContentLoaded', () => {
             DUE_TOMORROW: 'fa-calendar-days',
             DUE_TODAY: 'fa-calendar-check',
             OVERDUE: 'fa-triangle-exclamation',
-            RETURNED: 'fa-circle-check'
+            RETURNED: 'fa-circle-check',
+            REQUEST_APPROVED: 'fa-thumbs-up',
+            REQUEST_REJECTED: 'fa-circle-xmark',
+            EQUIPMENT_RELEASED: 'fa-box-open',
+            EQUIPMENT_RETURNED: 'fa-box',
+            PAYMENT_RECORDED: 'fa-money-bill-wave'
         };
 
         return icons[type] || 'fa-bell';

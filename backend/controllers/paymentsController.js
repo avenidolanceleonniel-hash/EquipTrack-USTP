@@ -1,7 +1,7 @@
-﻿const { db } = require('../config/db');
+const { db } = require('../config/db');
 
 const paymentMethods = ['Cash', 'GCash', 'Bank Transfer', 'Other'];
-const editableStatuses = ['Pending', 'Paid'];
+const editableStatuses = ['Pending', 'Received'];
 
 const getPayments = async (req, res) => {
     try {
@@ -48,7 +48,7 @@ const getPayments = async (req, res) => {
                     SUM(amount) AS total_paid
                 FROM payments
                 WHERE payment_type = 'Installment'
-                  AND payment_status = 'Paid'
+                  AND payment_status = 'Received'
                 GROUP BY request_id
             ) paid ON paid.request_id = p.request_id
             ORDER BY p.payment_id DESC
@@ -92,7 +92,7 @@ const getPaymentOptions = async (req, res) => {
                     SUM(amount) AS total_paid
                 FROM payments
                 WHERE payment_type = 'Installment'
-                  AND payment_status = 'Paid'
+                  AND payment_status = 'Received'
                 GROUP BY request_id
             ) paid ON paid.request_id = br.request_id
             WHERE br.request_status = 'Returned'
@@ -127,7 +127,7 @@ const validatePayment = body => {
     }
 
     if (!editableStatuses.includes(body.paymentStatus)) {
-        return { error: 'Installments can only be Pending or Paid.' };
+        return { error: 'Installments can only be Pending or Received.' };
     }
 
     return { requestId, amount };
@@ -151,7 +151,7 @@ const refreshInvoiceStatus = async (connection, requestId) => {
         FROM payments
         WHERE request_id = ?
           AND payment_type = 'Installment'
-          AND payment_status = 'Paid'
+          AND payment_status = 'Received'
     `, [requestId]);
 
     const totalPaid = Number(paidRows[0].total_paid);
@@ -171,7 +171,7 @@ const refreshInvoiceStatus = async (connection, requestId) => {
 };
 
 const createPayment = async (req, res) => {
-    const validation = validatePayment(req.body);
+    const validation = validatePayment({ ...req.body, paymentStatus: 'Received' });
 
     if (validation.error) {
         return res.status(400).json({
@@ -187,7 +187,6 @@ const createPayment = async (req, res) => {
 
     const {
         paymentMethod,
-        paymentStatus,
         referenceNumber,
         paymentDate,
         remarks
@@ -242,7 +241,7 @@ const createPayment = async (req, res) => {
             FROM payments
             WHERE request_id = ?
               AND payment_type = 'Installment'
-              AND payment_status = 'Paid'
+              AND payment_status = 'Received'
         `, [requestId]);
 
         const invoiceAmount = Number(invoices[0].amount);
@@ -253,7 +252,7 @@ const createPayment = async (req, res) => {
             await connection.rollback();
             return res.status(400).json({
                 success: false,
-                message: `Payment exceeds the remaining balance of ₱${remaining.toFixed(2)}.`
+                message: `Payment exceeds the remaining balance of ?${remaining.toFixed(2)}.`
             });
         }
 
@@ -274,12 +273,11 @@ const createPayment = async (req, res) => {
                 recorded_by,
                 remarks
             )
-            VALUES (?, 'Installment', ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, 'Installment', ?, ?, 'Received', ?, ?, ?, ?)
         `, [
             requestId,
             amount.toFixed(2),
             paymentMethod,
-            paymentStatus,
             referenceNumber?.trim() || null,
             paymentDate || null,
             recordedBy,
@@ -307,7 +305,7 @@ const createPayment = async (req, res) => {
 
 const updatePayment = async (req, res) => {
     const paymentId = Number(req.params.id);
-    const validation = validatePayment(req.body);
+    const role = req.user?.role;
 
     if (!Number.isInteger(paymentId) || paymentId <= 0) {
         return res.status(400).json({
@@ -316,35 +314,21 @@ const updatePayment = async (req, res) => {
         });
     }
 
-    if (validation.error) {
-        return res.status(400).json({
-            success: false,
-            message: validation.error
-        });
-    }
-
-    const { requestId, amount } = validation;
-    const {
-        paymentMethod,
-        paymentStatus,
-        referenceNumber,
-        paymentDate,
-        remarks
-    } = req.body;
-
     const connection = await db.getConnection();
+    let transactionStarted = false;
 
     try {
         await connection.beginTransaction();
+        transactionStarted = true;
 
-        const [existingRows] = await connection.execute(`
-            SELECT payment_id, request_id, payment_type
+        const [rows] = await connection.execute(`
+            SELECT payment_id, request_id, payment_type, amount
             FROM payments
             WHERE payment_id = ?
             FOR UPDATE
         `, [paymentId]);
 
-        if (!existingRows.length) {
+        if (!rows.length) {
             await connection.rollback();
             return res.status(404).json({
                 success: false,
@@ -352,109 +336,239 @@ const updatePayment = async (req, res) => {
             });
         }
 
-        const existing = existingRows[0];
+        const existing = rows[0];
 
-        if (existing.payment_type !== 'Installment') {
+        if (role !== 'Admin') {
             await connection.rollback();
             return res.status(403).json({
                 success: false,
-                message: 'Legacy payments and automatic invoices cannot be edited.'
+                message: 'Staff can view payment history and record new installments, but only Admin can edit existing payment records.'
             });
         }
+        const requestId = Number(req.body.requestId);
+        const amount = Number(req.body.amount);
+        const paymentType = existing.payment_type;
 
-        if (Number(existing.request_id) !== requestId) {
+        if (!Number.isInteger(requestId) ||
+            requestId !== Number(existing.request_id)) {
             await connection.rollback();
             return res.status(400).json({
                 success: false,
-                message: 'An installment cannot be transferred to another request.'
+                message: 'A payment record cannot be transferred to another request.'
             });
         }
 
-        const [requests] = await connection.execute(`
-            SELECT request_status
-            FROM borrowing_requests
-            WHERE request_id = ?
-            FOR UPDATE
-        `, [requestId]);
-
-        if (!requests.length || requests[0].request_status !== 'Returned') {
-            await connection.rollback();
-            return res.status(409).json({
-                success: false,
-                message: 'The borrowing request is not finalized.'
-            });
-        }
-
-        const [invoices] = await connection.execute(`
-            SELECT payment_id, amount
-            FROM payments
-            WHERE request_id = ?
-              AND payment_type = 'Invoice'
-            FOR UPDATE
-        `, [requestId]);
-
-        if (!invoices.length) {
-            await connection.rollback();
-            return res.status(409).json({
-                success: false,
-                message: 'The rental invoice was not found.'
-            });
-        }
-
-        const [paidRows] = await connection.execute(`
-            SELECT COALESCE(SUM(amount), 0) AS total_paid
-            FROM payments
-            WHERE request_id = ?
-              AND payment_type = 'Installment'
-              AND payment_status = 'Paid'
-              AND payment_id <> ?
-        `, [requestId, paymentId]);
-
-        const otherPaid = Number(paidRows[0].total_paid);
-        const amountToCount = paymentStatus === 'Paid' ? amount : 0;
-        const invoiceAmount = Number(invoices[0].amount);
-
-        if (otherPaid + amountToCount > invoiceAmount + 0.000001) {
+        if (!Number.isFinite(amount) || amount <= 0) {
             await connection.rollback();
             return res.status(400).json({
                 success: false,
-                message: `This change exceeds the remaining invoice balance of ₱${Math.max(invoiceAmount - otherPaid, 0).toFixed(2)}.`
+                message: 'Amount must be greater than zero.'
             });
         }
 
-        await connection.execute(`
-            UPDATE payments
-            SET
-                amount = ?,
-                payment_method = ?,
-                payment_status = ?,
-                reference_number = ?,
-                payment_date = ?,
-                remarks = ?
-            WHERE payment_id = ?
-        `, [
-            amount.toFixed(2),
-            paymentMethod,
-            paymentStatus,
-            referenceNumber?.trim() || null,
-            paymentDate || null,
-            remarks?.trim() || null,
-            paymentId
-        ]);
+        if (paymentType === 'Installment') {
+            const validation = validatePayment(req.body);
 
-        await refreshInvoiceStatus(connection, requestId);
+            if (validation.error) {
+                await connection.rollback();
+                return res.status(400).json({
+                    success: false,
+                    message: validation.error
+                });
+            }
+
+            const {
+                paymentMethod,
+                paymentStatus,
+                referenceNumber,
+                paymentDate,
+                remarks
+            } = req.body;
+
+            const [requests] = await connection.execute(`
+                SELECT request_status
+                FROM borrowing_requests
+                WHERE request_id = ?
+                FOR UPDATE
+            `, [requestId]);
+
+            if (!requests.length || requests[0].request_status !== 'Returned') {
+                await connection.rollback();
+                return res.status(409).json({
+                    success: false,
+                    message: 'The borrowing request is not finalized.'
+                });
+            }
+
+            const [invoices] = await connection.execute(`
+                SELECT payment_id, amount
+                FROM payments
+                WHERE request_id = ?
+                  AND payment_type = 'Invoice'
+                FOR UPDATE
+            `, [requestId]);
+
+            if (!invoices.length) {
+                await connection.rollback();
+                return res.status(409).json({
+                    success: false,
+                    message: 'The rental invoice was not found.'
+                });
+            }
+
+            const [paidRows] = await connection.execute(`
+                SELECT COALESCE(SUM(amount), 0) AS total_paid
+                FROM payments
+                WHERE request_id = ?
+                  AND payment_type = 'Installment'
+                  AND payment_status = 'Received'
+                  AND payment_id <> ?
+            `, [requestId, paymentId]);
+
+            const otherPaid = Number(paidRows[0].total_paid);
+            const amountToCount = paymentStatus === 'Received' ? amount : 0;
+            const invoiceAmount = Number(invoices[0].amount);
+
+            if (otherPaid + amountToCount > invoiceAmount + 0.000001) {
+                await connection.rollback();
+                return res.status(400).json({
+                    success: false,
+                    message: `This change exceeds the remaining invoice balance of ?${Math.max(invoiceAmount - otherPaid, 0).toFixed(2)}.`
+                });
+            }
+
+            await connection.execute(`
+                UPDATE payments
+                SET amount = ?,
+                    payment_method = ?,
+                    payment_status = ?,
+                    reference_number = ?,
+                    payment_date = ?,
+                    remarks = ?
+                WHERE payment_id = ?
+            `, [
+                amount.toFixed(2),
+                paymentMethod,
+                paymentStatus,
+                req.body.referenceNumber?.trim() || null,
+                req.body.paymentDate || null,
+                req.body.remarks?.trim() || null,
+                paymentId
+            ]);
+
+            await refreshInvoiceStatus(connection, requestId);
+
+        } else if (paymentType === 'Invoice') {
+            if (role !== 'Admin') {
+                await connection.rollback();
+                return res.status(403).json({
+                    success: false,
+                    message: 'Only Admin can edit invoice records.'
+                });
+            }
+
+            const [paidRows] = await connection.execute(`
+                SELECT COALESCE(SUM(amount), 0) AS total_paid
+                FROM payments
+                WHERE request_id = ?
+                  AND payment_type = 'Installment'
+                  AND payment_status = 'Received'
+            `, [requestId]);
+
+            const totalPaid = Number(paidRows[0].total_paid);
+
+            if (amount + 0.000001 < totalPaid) {
+                await connection.rollback();
+                return res.status(400).json({
+                    success: false,
+                    message: `Invoice amount cannot be lower than the already paid amount of ?${totalPaid.toFixed(2)}.`
+                });
+            }
+
+            await connection.execute(`
+                UPDATE payments
+                SET amount = ?,
+                    remarks = ?
+                WHERE payment_id = ?
+                  AND payment_type = 'Invoice'
+            `, [
+                amount.toFixed(2),
+                req.body.remarks?.trim() || null,
+                paymentId
+            ]);
+
+            await refreshInvoiceStatus(connection, requestId);
+
+        } else if (paymentType === 'Legacy') {
+            if (role !== 'Admin') {
+                await connection.rollback();
+                return res.status(403).json({
+                    success: false,
+                    message: 'Only Admin can edit legacy payment records.'
+                });
+            }
+
+            const allowedStatuses = [
+                'Pending',
+                'Paid',
+                'Partially Paid',
+                'Unpaid',
+                'Refunded'
+            ];
+
+            if (!paymentMethods.includes(req.body.paymentMethod) ||
+                !allowedStatuses.includes(req.body.paymentStatus)) {
+                await connection.rollback();
+                return res.status(400).json({
+                    success: false,
+                    message: 'Invalid legacy payment method or status.'
+                });
+            }
+
+            await connection.execute(`
+                UPDATE payments
+                SET amount = ?,
+                    payment_method = ?,
+                    payment_status = ?,
+                    reference_number = ?,
+                    payment_date = ?,
+                    remarks = ?
+                WHERE payment_id = ?
+                  AND payment_type = 'Legacy'
+            `, [
+                amount.toFixed(2),
+                req.body.paymentMethod,
+                req.body.paymentStatus,
+                req.body.referenceNumber?.trim() || null,
+                req.body.paymentDate || null,
+                req.body.remarks?.trim() || null,
+                paymentId
+            ]);
+
+        } else {
+            await connection.rollback();
+            return res.status(400).json({
+                success: false,
+                message: 'Unsupported payment type.'
+            });
+        }
+
         await connection.commit();
 
         res.json({
             success: true,
-            message: 'Installment updated successfully.'
+            message: `${paymentType} payment updated successfully.`
         });
+
     } catch (error) {
-        await connection.rollback();
-        console.error('Update installment error:', error);
+        if (transactionStarted) {
+            await connection.rollback();
+        }
+
+        console.error('Update payment error:', error);
         res.status(500).json({
             success: false,
-            message: 'Failed to update installment.'
+            message: 'Failed to update payment record.'
         });
     } finally {
         connection.release();
@@ -463,6 +577,7 @@ const updatePayment = async (req, res) => {
 
 const deletePayment = async (req, res) => {
     const paymentId = Number(req.params.id);
+    const role = req.user?.role;
 
     if (!Number.isInteger(paymentId) || paymentId <= 0) {
         return res.status(400).json({
@@ -472,9 +587,11 @@ const deletePayment = async (req, res) => {
     }
 
     const connection = await db.getConnection();
+    let transactionStarted = false;
 
     try {
         await connection.beginTransaction();
+        transactionStarted = true;
 
         const [rows] = await connection.execute(`
             SELECT payment_id, request_id, payment_type
@@ -492,40 +609,60 @@ const deletePayment = async (req, res) => {
         }
 
         const record = rows[0];
+        const paymentType = record.payment_type;
+        const requestId = Number(record.request_id);
 
-        if (record.payment_type !== 'Installment') {
+        if (role !== 'Admin') {
             await connection.rollback();
             return res.status(403).json({
                 success: false,
-                message: 'Legacy payments and automatic invoices cannot be deleted.'
+                message: 'Staff cannot delete existing payment transactions. Only Admin can delete payment records.'
             });
         }
 
-        const [requests] = await connection.execute(`
-            SELECT request_id
-            FROM borrowing_requests
-            WHERE request_id = ?
-            FOR UPDATE
-        `, [record.request_id]);
+        if (paymentType === 'Invoice') {
+            const [installments] = await connection.execute(`
+                SELECT payment_id
+                FROM payments
+                WHERE request_id = ?
+                  AND payment_type = 'Installment'
+                FOR UPDATE
+            `, [requestId]);
+
+            if (installments.length) {
+                await connection.rollback();
+                return res.status(409).json({
+                    success: false,
+                    message: 'This invoice cannot be deleted because installment records are attached to it. Preserve the payment history.'
+                });
+            }
+        }
 
         await connection.execute(
             'DELETE FROM payments WHERE payment_id = ?',
             [paymentId]
         );
 
-        await refreshInvoiceStatus(connection, record.request_id);
+        if (paymentType === 'Installment' || paymentType === 'Invoice') {
+            await refreshInvoiceStatus(connection, requestId);
+        }
+
         await connection.commit();
 
         res.json({
             success: true,
-            message: 'Installment deleted successfully.'
+            message: `${paymentType} payment deleted successfully.`
         });
+
     } catch (error) {
-        await connection.rollback();
-        console.error('Delete installment error:', error);
+        if (transactionStarted) {
+            await connection.rollback();
+        }
+
+        console.error('Delete payment error:', error);
         res.status(500).json({
             success: false,
-            message: 'Failed to delete installment.'
+            message: 'Failed to delete payment record.'
         });
     } finally {
         connection.release();

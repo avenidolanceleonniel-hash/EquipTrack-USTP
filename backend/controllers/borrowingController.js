@@ -12,6 +12,15 @@ const getBorrowingRequests = async (req, res) => {
                 br.due_date,
                 br.request_status,
                 br.approved_by,
+                br.approved_by_user_id,
+                br.approved_at,
+                CASE
+                    WHEN ua.role = 'Admin'
+                        THEN CONCAT('Administrator (', ua.username, ')')
+                    WHEN approver_staff.staff_id IS NOT NULL
+                        THEN CONCAT(approver_staff.first_name, ' ', approver_staff.last_name)
+                    ELSE ua.username
+                END AS approved_by_name,
                 br.remarks,
                 br.created_at,
                 CONCAT(s.first_name, ' ',
@@ -21,6 +30,10 @@ const getBorrowingRequests = async (req, res) => {
             FROM borrowing_requests br
             INNER JOIN students s
                 ON br.student_id = s.student_id
+            LEFT JOIN user_accounts ua
+                ON br.approved_by_user_id = ua.user_id
+            LEFT JOIN staff approver_staff
+                ON ua.staff_id = approver_staff.staff_id
             ORDER BY br.request_id DESC
         `);
 
@@ -84,6 +97,7 @@ const getBorrowingOptions = async (req, res) => {
             FROM equipment
             WHERE equipment_status = 'Available'
               AND available_quantity > 0
+              AND is_archived = 0
             ORDER BY equipment_name
         `);
 
@@ -212,6 +226,7 @@ const createBorrowingRequest = async (req, res) => {
                     equipment_status
                 FROM equipment
                 WHERE equipment_id = ?
+                  AND is_archived = 0
                 FOR UPDATE
             `, [item.equipmentId]);
 
@@ -321,7 +336,7 @@ const updateBorrowingStatus = async (req, res) => {
         await connection.beginTransaction();
 
         const [requests] = await connection.execute(`
-            SELECT request_id, request_status
+            SELECT request_id, request_status, student_id
             FROM borrowing_requests
             WHERE request_id = ?
             FOR UPDATE
@@ -352,17 +367,113 @@ const updateBorrowingStatus = async (req, res) => {
             ? staffId
             : null;
 
+        const userId = Number(req.user.userId);
+
+        if (!Number.isInteger(userId) || userId <= 0) {
+            await connection.rollback();
+
+            return res.status(401).json({
+                success: false,
+                message: 'Authenticated user ID is invalid.'
+            });
+        }
+
         await connection.execute(`
             UPDATE borrowing_requests
             SET
                 request_status = ?,
                 approved_by = ?,
+                approved_by_user_id = ?,
+                approved_at = CURRENT_TIMESTAMP,
                 remarks = COALESCE(?, remarks)
             WHERE request_id = ?
         `, [
             request_status,
             approvedBy,
+            userId,
             remarks?.trim() || null,
+            requestId
+        ]);
+
+        // Create transaction notifications for the student and handler.
+        const [studentAccounts] = await connection.execute(`
+            SELECT user_id
+            FROM user_accounts
+            WHERE student_id = ?
+              AND role = 'Student'
+              AND is_active = 1
+            LIMIT 1
+        `, [requests[0].student_id]);
+
+        const [handlerAccounts] = await connection.execute(`
+            SELECT
+                ua.username,
+                ua.role,
+                CONCAT(
+                    COALESCE(s.first_name, ''),
+                    CASE
+                        WHEN s.last_name IS NOT NULL
+                        THEN CONCAT(' ', s.last_name)
+                        ELSE ''
+                    END
+                ) AS staff_name
+            FROM user_accounts ua
+            LEFT JOIN staff s
+                ON ua.staff_id = s.staff_id
+            WHERE ua.user_id = ?
+            LIMIT 1
+        `, [userId]);
+
+        const handler = handlerAccounts[0];
+        const handlerName = handler?.staff_name?.trim()
+            || handler?.username
+            || 'An authorized administrator';
+
+        const requestReference = `REQ-${String(requestId).padStart(3, '0')}`;
+        const decision = request_status.toLowerCase();
+        const decisionRemarks = remarks?.trim()
+            ? ` Remarks: ${remarks.trim()}`
+            : '';
+
+        if (studentAccounts.length > 0) {
+            await connection.execute(`
+                INSERT INTO notifications (
+                    user_id,
+                    title,
+                    message,
+                    notification_type,
+                    reference_id,
+                    is_read
+                )
+                VALUES (?, ?, ?, ?, ?, 0)
+            `, [
+                studentAccounts[0].user_id,
+                `Request ${request_status}`,
+                `Your borrowing request ${requestReference} was ${decision} by ${handlerName}.${decisionRemarks}`,
+                request_status === 'Approved'
+                    ? 'REQUEST_APPROVED'
+                    : 'REQUEST_REJECTED',
+                requestId
+            ]);
+        }
+
+        await connection.execute(`
+            INSERT INTO notifications (
+                user_id,
+                title,
+                message,
+                notification_type,
+                reference_id,
+                is_read
+            )
+            VALUES (?, ?, ?, ?, ?, 0)
+        `, [
+            userId,
+            `Request ${request_status}`,
+            `You ${decision} borrowing request ${requestReference} for the student.${decisionRemarks}`,
+            request_status === 'Approved'
+                ? 'REQUEST_APPROVED'
+                : 'REQUEST_REJECTED',
             requestId
         ]);
 

@@ -13,6 +13,7 @@ const getCategories = async (req, res) => {
             FROM categories c
             LEFT JOIN equipment e
                 ON c.category_id = e.category_id
+               AND e.is_archived = 0
             GROUP BY
                 c.category_id,
                 c.category_name,

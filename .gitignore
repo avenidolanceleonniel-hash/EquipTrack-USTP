@@ -24,3 +24,21 @@ file-list.txt
 
 # Local database export
 /database-export-mariadb.sql
+
+# EquipTrack audit backups and local exports
+_audit_backup_equipment_maintenance/
+equiptrack-local-latest.sql
+equiptrack-operational-data.sql
+
+# Local database exports and audit backups
+/database-export-mariadb.sql
+/equiptrack-local-latest.sql
+/equiptrack-operational-data.sql
+/_audit_backup_equipment_maintenance/
+
+# Local backups and temporary copies
+_backup_*/
+*.bak
+
+# Uploaded equipment images (local storage)
+backend/uploads/

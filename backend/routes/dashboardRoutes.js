@@ -1,4 +1,4 @@
-﻿const express = require('express');
+const express = require('express');
 const router = express.Router();
 
 const {
@@ -13,7 +13,7 @@ const {
 router.get(
     '/',
     authenticateToken,
-    authorizeRoles('Admin'),
+    authorizeRoles('Admin', 'Staff'),
     getDashboardData
 );
 

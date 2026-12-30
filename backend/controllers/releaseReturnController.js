@@ -1,4 +1,4 @@
-﻿const { db } = require('../config/db');
+const { db } = require('../config/db');
 
 const getReleaseReturnRecords = async (req, res) => {
     try {
@@ -123,7 +123,7 @@ const releaseEquipment = async (req, res) => {
         await connection.beginTransaction();
 
         const [requests] = await connection.execute(`
-            SELECT request_id, request_status
+            SELECT request_id, request_status, student_id
             FROM borrowing_requests
             WHERE request_id = ?
             FOR UPDATE
@@ -146,6 +146,8 @@ const releaseEquipment = async (req, res) => {
                 message: 'Only approved or partially released requests can be released.'
             });
         }
+
+        const releasedItems = [];
 
         for (const item of items) {
             const detailId = Number(item.detail_id);
@@ -230,6 +232,11 @@ const releaseEquipment = async (req, res) => {
                 detailId
             ]);
 
+            releasedItems.push({
+                equipmentName: detail.equipment_name,
+                quantity
+            });
+
             // Save this release batch and preserve its rental rate.
             await connection.execute(`
                 INSERT INTO rental_transactions (
@@ -276,6 +283,84 @@ const releaseEquipment = async (req, res) => {
             SET request_status = 'Released'
             WHERE request_id = ?
         `, [requestId]);
+
+        const [studentAccounts] = await connection.execute(`
+            SELECT user_id
+            FROM user_accounts
+            WHERE student_id = ?
+              AND role = 'Student'
+              AND is_active = 1
+            LIMIT 1
+        `, [requests[0].student_id]);
+
+        const [handlerAccounts] = await connection.execute(`
+            SELECT
+                ua.username,
+                CONCAT(
+                    COALESCE(s.first_name, ''),
+                    CASE
+                        WHEN s.last_name IS NOT NULL
+                        THEN CONCAT(' ', s.last_name)
+                        ELSE ''
+                    END
+                ) AS staff_name
+            FROM user_accounts ua
+            LEFT JOIN staff s
+                ON ua.staff_id = s.staff_id
+            WHERE ua.user_id = ?
+            LIMIT 1
+        `, [releasedByUserId]);
+
+        const handlerName = handlerAccounts[0]?.staff_name?.trim()
+            || handlerAccounts[0]?.username
+            || 'An authorized administrator';
+
+        const requestReference = `REQ-${String(requestId).padStart(3, '0')}`;
+
+        const equipmentSummary = releasedItems
+            .map(item => `${item.equipmentName} (${item.quantity} unit(s))`)
+            .join(', ');
+
+        const studentMessage =
+            `Equipment under borrowing request ${requestReference} has been released by ${handlerName}. Items: ${equipmentSummary}.`;
+
+        if (studentAccounts.length > 0) {
+            await connection.execute(`
+                INSERT INTO notifications (
+                    user_id,
+                    title,
+                    message,
+                    notification_type,
+                    reference_id,
+                    is_read
+                )
+                VALUES (?, ?, ?, ?, ?, 0)
+            `, [
+                studentAccounts[0].user_id,
+                'Equipment Released',
+                studentMessage,
+                'EQUIPMENT_RELEASED',
+                requestId
+            ]);
+        }
+
+        await connection.execute(`
+            INSERT INTO notifications (
+                user_id,
+                title,
+                message,
+                notification_type,
+                reference_id,
+                is_read
+            )
+            VALUES (?, ?, ?, ?, ?, 0)
+        `, [
+            releasedByUserId,
+            'Equipment Release Recorded',
+            `You released equipment under request ${requestReference}. Items: ${equipmentSummary}.`,
+            'EQUIPMENT_RELEASED',
+            requestId
+        ]);
 
         await connection.commit();
 
@@ -375,6 +460,8 @@ const returnEquipment = async (req, res) => {
                 message: 'This request is not ready for equipment return.'
             });
         }
+
+        const returnedItems = [];
 
         for (const item of items) {
             const detailId = Number(item.detail_id);
@@ -517,6 +604,13 @@ const returnEquipment = async (req, res) => {
                     ? 'Damaged'
                     : 'Mixed';
 
+            returnedItems.push({
+                equipmentName: detail.equipment_name,
+                quantity,
+                goodQuantity,
+                damaged
+            });
+
             await connection.execute(`
                 UPDATE borrowing_details
                 SET
@@ -541,14 +635,16 @@ const returnEquipment = async (req, res) => {
                         maintenance_description,
                         maintenance_date,
                         maintenance_status,
-                        remarks
+                        remarks,
+                        created_by_user_id
                     )
-                    VALUES (?, ?, ?, CURDATE(), 'Pending', ?)
+                    VALUES (?, ?, ?, CURDATE(), 'Pending', ?, ?)
                 `, [
                     detail.equipment_id,
                     damaged,
                     `Returned damaged under borrowing request REQ-${String(requestId).padStart(3, '0')}.`,
-                    remarks?.trim() || 'Equipment returned in damaged condition.'
+                    remarks?.trim() || 'Equipment returned in damaged condition.',
+                    Number(req.user.userId)
                 ]);
             }
         }
@@ -667,37 +763,89 @@ const returnEquipment = async (req, res) => {
             }
         }
 
-        // Notify the student when all requested equipment is returned.
-        if (fullyReturned) {
-            const [studentAccounts] = await connection.execute(`
-                SELECT user_id
-                FROM user_accounts
-                WHERE student_id = ?
-                  AND role = 'Student'
-                  AND is_active = 1
-                LIMIT 1
-            `, [requests[0].student_id]);
+        // Notify the student and handler about this return transaction.
+        const [studentAccounts] = await connection.execute(`
+            SELECT user_id
+            FROM user_accounts
+            WHERE student_id = ?
+              AND role = 'Student'
+              AND is_active = 1
+            LIMIT 1
+        `, [requests[0].student_id]);
 
-            if (studentAccounts.length > 0) {
-                await connection.execute(`
-                    INSERT IGNORE INTO notifications (
-                        user_id,
-                        title,
-                        message,
-                        notification_type,
-                        reference_id,
-                        is_read
-                    )
-                    VALUES (?, ?, ?, ?, ?, 0)
-                `, [
-                    studentAccounts[0].user_id,
-                    'Equipment Returned',
-                    `All released equipment under borrowing request REQ-${String(requestId).padStart(3, '0')} has been returned successfully.`,
-                    'RETURNED',
-                    requestId
-                ]);
-            }
+        const [handlerAccounts] = await connection.execute(`
+            SELECT
+                ua.username,
+                CONCAT(
+                    COALESCE(s.first_name, ''),
+                    CASE
+                        WHEN s.last_name IS NOT NULL
+                        THEN CONCAT(' ', s.last_name)
+                        ELSE ''
+                    END
+                ) AS staff_name
+            FROM user_accounts ua
+            LEFT JOIN staff s
+                ON ua.staff_id = s.staff_id
+            WHERE ua.user_id = ?
+            LIMIT 1
+        `, [receivedByUserId]);
+
+        const handlerName = handlerAccounts[0]?.staff_name?.trim()
+            || handlerAccounts[0]?.username
+            || 'An authorized administrator';
+
+        const requestReference = `REQ-${String(requestId).padStart(3, '0')}`;
+
+        const returnSummary = returnedItems.map(item => {
+            return `${item.equipmentName}: ${item.quantity} returned (${item.goodQuantity} good, ${item.damaged} damaged)`;
+        }).join('; ');
+
+        const returnStatusText = fullyReturned
+            ? 'All released equipment has now been returned.'
+            : 'This is a partial equipment return.';
+
+        if (studentAccounts.length > 0) {
+            await connection.execute(`
+                INSERT INTO notifications (
+                    user_id,
+                    title,
+                    message,
+                    notification_type,
+                    reference_id,
+                    is_read
+                )
+                VALUES (?, ?, ?, ?, ?, 0)
+            `, [
+                studentAccounts[0].user_id,
+                fullyReturned
+                    ? 'Equipment Returned'
+                    : 'Partial Equipment Return',
+                `${returnStatusText} Request ${requestReference} was processed by ${handlerName}. Items: ${returnSummary}.${remarks?.trim() ? ` Remarks: ${remarks.trim()}` : ''}`,
+                'EQUIPMENT_RETURNED',
+                requestId
+            ]);
         }
+
+        await connection.execute(`
+            INSERT INTO notifications (
+                user_id,
+                title,
+                message,
+                notification_type,
+                reference_id,
+                is_read
+            )
+            VALUES (?, ?, ?, ?, ?, 0)
+        `, [
+            receivedByUserId,
+            fullyReturned
+                ? 'Equipment Return Completed'
+                : 'Equipment Partial Return Recorded',
+            `You received equipment under request ${requestReference}. Items: ${returnSummary}. New request status: ${newStatus}.`,
+            'EQUIPMENT_RETURNED',
+            requestId
+        ]);
 
         await connection.commit();
 

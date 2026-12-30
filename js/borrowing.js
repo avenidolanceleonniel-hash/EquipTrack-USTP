@@ -6,6 +6,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const searchInput = document.getElementById('tableSearch');
     const recordCount = document.getElementById('recordCount');
     const primaryAction = document.getElementById('primaryAction');
+    const currentUser = EquipTrackAuth.getUser();
+
+    if (primaryAction && currentUser?.role !== 'Admin') {
+        primaryAction.remove();
+    }
 
     let requests = [];
     let students = [];
