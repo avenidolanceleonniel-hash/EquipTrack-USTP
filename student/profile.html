@@ -1,0 +1,261 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EquipTrack | Student Profile</title>
+
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/dashboard.css">
+    <link rel="stylesheet" href="../css/responsive.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+    <style>
+        .profile-overview {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            padding: 24px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+
+        .profile-avatar {
+            width: 68px;
+            height: 68px;
+            flex: none;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: #173b26;
+            color: var(--green);
+            font-size: 26px;
+        }
+
+        .profile-overview h2 {
+            font-size: 19px;
+            margin-bottom: 6px;
+        }
+
+        .profile-overview p {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .profile-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .profile-section {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 22px;
+            margin-bottom: 16px;
+        }
+
+        .profile-section h3 {
+            font-size: 15px;
+            margin-bottom: 20px;
+        }
+
+        .profile-field {
+            margin-bottom: 19px;
+            min-width: 0;
+        }
+
+        .profile-field:last-child {
+            margin-bottom: 0;
+        }
+
+        .profile-field label {
+            display: block;
+            color: var(--muted);
+            font-size: 11px;
+            margin-bottom: 7px;
+        }
+
+        .profile-field p {
+            font-size: 13px;
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .profile-message {
+            padding: 15px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--muted);
+            font-size: 12px;
+            margin-bottom: 16px;
+        }
+
+        @media (max-width: 700px) {
+            .profile-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .profile-overview {
+                align-items: flex-start;
+            }
+
+            .page-content {
+                padding: 20px 16px;
+            }
+        }
+    </style>
+</head>
+
+<body data-required-role="Student">
+
+<div class="app-layout">
+
+    <aside class="sidebar" id="sidebar">
+        <a class="brand" href="../index.html">
+            <span class="brand-mark small">E</span>
+            <span>
+                <b>Equip<span>Track</span></b>
+                <small>USTP Equipment Services</small>
+            </span>
+        </a>
+
+        <p class="nav-label">WORKSPACE</p>
+
+        <nav class="side-nav">
+            <a href="dashboard.html"><i class="fa-solid fa-chart-line"></i><span>Dashboard</span></a>
+            <a href="equipment.html"><i class="fa-solid fa-computer"></i><span>Equipment</span></a>
+            <a href="my-requests.html"><i class="fa-solid fa-inbox"></i><span>My Requests</span></a>
+            <a href="notifications.html"><i class="fa-solid fa-bell"></i><span>Notifications</span></a>
+            <a href="payments.html"><i class="fa-solid fa-wallet"></i><span>Payments</span></a>
+            <a href="profile.html" class="active"><i class="fa-solid fa-user"></i><span>Profile</span></a>
+        </nav>
+
+        <a class="logout-link" href="../login.html" data-logout>
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span>Log out</span>
+        </a>
+    </aside>
+
+    <main class="main-area">
+
+        <header class="topbar">
+            <button class="icon-btn mobile-menu" id="menuToggle" aria-label="Toggle menu">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+
+            <div>
+                <h1>My Profile</h1>
+                <p class="muted">View your personal and academic information.</p>
+            </div>
+
+            <div class="topbar-user">
+                <span class="avatar">S</span>
+                <span id="currentUserName">Student</span>
+            </div>
+        </header>
+
+        <section class="page-content">
+
+            <div class="page-heading">
+                <div>
+                    <p class="eyebrow">ACCOUNT</p>
+                    <h2>Student Profile</h2>
+                    <p class="muted">Your registered information in EquipTrack.</p>
+                </div>
+            </div>
+
+            <div id="profileMessage" class="profile-message">
+                Loading your profile...
+            </div>
+
+            <section class="profile-overview">
+                <div class="profile-avatar">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+                <div>
+                    <h2 id="profileFullName">Loading...</h2>
+                    <p id="profileStudentNumber">Student Number: --</p>
+                </div>
+            </section>
+
+            <div class="profile-grid">
+
+                <section class="profile-section">
+                    <h3><i class="fa-solid fa-user" style="color:var(--green);margin-right:8px;"></i>Personal Information</h3>
+
+                    <div class="profile-field">
+                        <label>First Name</label>
+                        <p id="profileFirstName">--</p>
+                    </div>
+
+                    <div class="profile-field">
+                        <label>Middle Name</label>
+                        <p id="profileMiddleName">--</p>
+                    </div>
+
+                    <div class="profile-field">
+                        <label>Last Name</label>
+                        <p id="profileLastName">--</p>
+                    </div>
+
+                    <div class="profile-field">
+                        <label>Email Address</label>
+                        <p id="profileEmail">--</p>
+                    </div>
+
+                    <div class="profile-field">
+                        <label>Contact Number</label>
+                        <p id="profileContact">--</p>
+                    </div>
+                </section>
+
+                <section class="profile-section">
+                    <h3><i class="fa-solid fa-graduation-cap" style="color:var(--green);margin-right:8px;"></i>Academic Information</h3>
+
+                    <div class="profile-field">
+                        <label>Student Number</label>
+                        <p id="profileStudentNumberDetails">--</p>
+                    </div>
+
+                    <div class="profile-field">
+                        <label>Course / Program</label>
+                        <p id="profileCourse">--</p>
+                    </div>
+
+                    <div class="profile-field">
+                        <label>Year Level</label>
+                        <p id="profileYearLevel">--</p>
+                    </div>
+
+                    <div class="profile-field">
+                        <label>Section</label>
+                        <p id="profileSection">--</p>
+                    </div>
+                </section>
+
+            </div>
+
+            <section class="profile-section">
+                <h3><i class="fa-solid fa-calendar-check" style="color:var(--green);margin-right:8px;"></i>Account Information</h3>
+
+                <div class="profile-field">
+                    <label>Registration Date</label>
+                    <p id="profileCreatedAt">--</p>
+                </div>
+            </section>
+
+        </section>
+    </main>
+</div>
+
+<script src="../js/config.js"></script>
+<script src="../js/auth.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/student-profile.js"></script>
+
+</body>
+</html>
